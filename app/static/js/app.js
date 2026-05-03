@@ -1131,7 +1131,7 @@ const Modals = {
         registros,
         actualizar_existentes: Utils.el('imp-actualizar').checked,
       });
-      Views._mostrarResultadoImport(res);
+      Modals._mostrarResultadoImport(res);
       Views._pCargar();
     } catch(e) { Toast.err(e.message); }
     finally { btn.disabled = false; btn.textContent = 'Importar JSON'; }
@@ -1148,7 +1148,7 @@ const Modals = {
     btn.disabled = true; btn.textContent = 'Importando…';
     try {
       const res = await API.importarExcel(fd);
-      Views._mostrarResultadoImport(res);
+      Modals._mostrarResultadoImport(res);
       Views._pCargar();
     } catch(e) { Toast.err(e.message); }
     finally { btn.disabled = false; btn.textContent = 'Importar Excel'; }

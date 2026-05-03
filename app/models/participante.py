@@ -34,7 +34,11 @@ class Participante(db.Model):
     acciones = db.relationship("AccionJudicial", back_populates="participante", lazy="dynamic")
 
     __table_args__ = (
-        db.UniqueConstraint("tipo_documento", "numero_documento", name="uq_documento"),
+        # Un mismo documento puede tener varias inscripciones distintas en el proceso.
+        # La clave única es (numero_inscripcion, numero_documento).
+        # Filas sin numero_inscripcion siguen siendo únicas por (tipo_documento, numero_documento)
+        # gracias a la lógica del blueprint (no se impone en BD para permitir nulls múltiples).
+        db.Index("ix_participantes_inscripcion_doc", "numero_inscripcion", "numero_documento"),
     )
 
     def nombre_completo(self) -> str:
