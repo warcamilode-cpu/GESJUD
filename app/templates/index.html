@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GES-JUD — Gestión de Acciones Judiciales</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+</head>
+<body>
+
+<!-- ═══════════════════════ LOGIN ════════════════════════ -->
+<div id="view-login">
+  <div class="login-bg">
+    <div class="login-grid"></div>
+  </div>
+  <div class="login-card">
+    <div class="login-emblem">
+      <span class="gavel">⚖</span>
+      <h1>GES-JUD</h1>
+      <p>Sistema de Gestión de Acciones Judiciales</p>
+    </div>
+    <form id="login-form">
+      <div class="form-group">
+        <label>Usuario</label>
+        <input id="login-user" type="text" placeholder="username" autocomplete="username" required>
+      </div>
+      <div class="form-group">
+        <label>Contraseña</label>
+        <input id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password" required>
+      </div>
+      <button id="login-btn" type="submit" class="btn-login">Ingresar</button>
+      <div id="login-error" class="login-error"></div>
+    </form>
+  </div>
+</div>
+
+<!-- ═══════════════════════ APP SHELL ═══════════════════ -->
+<div id="app" style="display:none">
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar">
+    <div class="sidebar-brand">
+      <span class="icon">⚖</span>
+      <div>
+        <div class="name">GES-JUD</div>
+        <div class="version">v2.0</div>
+      </div>
+    </div>
+
+    <div class="sidebar-proceso">
+      <label>Proceso activo</label>
+      <select id="select-proceso"></select>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Principal</div>
+      <div class="nav-item active" data-view="dashboard">
+        <span class="nav-icon">📊</span> Dashboard
+      </div>
+      <div class="nav-item" data-view="bandeja">
+        <span class="nav-icon">📥</span> Mi Bandeja
+        <span class="nav-badge">0</span>
+      </div>
+      <div class="nav-item" data-view="acciones">
+        <span class="nav-icon">⚖</span> Acciones
+      </div>
+      <div class="nav-item" data-view="participantes">
+        <span class="nav-icon">👥</span> Participantes
+      </div>
+
+      <div class="sidebar-label" style="margin-top:12px">Administración</div>
+      <div class="nav-item nav-admin" data-view="admin-procesos">
+        <span class="nav-icon">📂</span> Procesos
+      </div>
+      <div class="nav-item nav-admin" data-view="admin-usuarios">
+        <span class="nav-icon">👤</span> Usuarios
+      </div>
+    </div>
+
+    <div class="sidebar-user">
+      <div class="user-avatar"><span id="user-avatar-text">A</span></div>
+      <div class="user-info">
+        <div class="user-name" id="user-name-display">Usuario</div>
+        <div class="user-role" id="user-role-display">ROL</div>
+      </div>
+      <button class="btn-logout" id="btn-logout" title="Cerrar sesión">⏻</button>
+    </div>
+  </aside>
+
+  <!-- HEADER -->
+  <header id="header">
+    <span class="header-title" id="header-title">Dashboard</span>
+    <div class="header-actions">
+      <button class="btn btn-secondary btn-sm" onclick="App.cargarDatos().then(()=>Views.render(State.view_actual))">
+        ↺ Actualizar
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main id="main">
+    <div id="view-dashboard"       class="view active"></div>
+    <div id="view-bandeja"         class="view"></div>
+    <div id="view-acciones"        class="view"></div>
+    <div id="view-detalle-accion"  class="view"></div>
+    <div id="view-participantes"   class="view"></div>
+    <div id="view-admin-procesos"  class="view"></div>
+    <div id="view-admin-usuarios"  class="view"></div>
+  </main>
+</div>
+
+<!-- ═══════════════════ MODALES ═════════════════════════ -->
+
+<!-- NUEVA ACCIÓN -->
+<div id="modal-nueva-accion" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Nueva Acción Judicial</h3>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-nueva-accion')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="form-nueva-accion">
+        <div class="form-grid">
+          <div class="field">
+            <label class="required">Tipo de acción</label>
+            <select id="na-tipo">
+              <option value="">— Seleccionar —</option>
+              <option value="TUTELA_PRIMERA">Tutela Primera Instancia</option>
+              <option value="TUTELA_SEGUNDA">Tutela Segunda Instancia</option>
+              <option value="IMPUGNACION">Impugnación</option>
+              <option value="DESACATO">Desacato</option>
+              <option value="OTROS">Otros</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Radicado</label>
+            <input id="na-radicado" type="text" placeholder="Ej: 2024-00123">
+          </div>
+          <div class="field span-2">
+            <label>Juzgado</label>
+            <input id="na-juzgado" type="text" placeholder="Nombre del juzgado de origen">
+          </div>
+          <div class="field span-2">
+            <label>Tema</label>
+            <input id="na-tema" type="text" placeholder="Tema principal de la acción">
+          </div>
+          <div class="field">
+            <label>Fecha de recepción</label>
+            <input id="na-f-recepcion" type="date">
+          </div>
+          <div class="field">
+            <label>Fecha de vencimiento</label>
+            <input id="na-f-vencimiento" type="date">
+          </div>
+
+          <!-- Accionante -->
+          <div class="field span-2">
+            <label>Accionante</label>
+            <div style="background:var(--bg-3);border:1px solid var(--border-2);border-radius:var(--radius);padding:6px 10px;font-size:11px;color:var(--text-2);margin-bottom:6px" id="na-participante-display">
+              Sin accionante seleccionado
+            </div>
+            <input id="na-participante-id" type="hidden">
+            <input id="na-buscar-p" class="filter-input" placeholder="Buscar accionante por cédula o nombre…"
+              oninput="Modals.buscarParticipanteModal()">
+            <div id="na-resultados-p" class="search-results" style="margin-top:4px"></div>
+          </div>
+
+          <div class="field">
+            <label>Abogado responsable</label>
+            <select id="na-abogado"></select>
+          </div>
+          <div class="field">
+            <label>Supervisor</label>
+            <select id="na-supervisor"></select>
+          </div>
+          <div class="field span-2">
+            <label>Observaciones</label>
+            <textarea id="na-obs" placeholder="Notas adicionales…"></textarea>
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-nueva-accion')">Cancelar</button>
+      <button class="btn btn-primary" onclick="Modals.submitNuevaAccion()">Registrar acción</button>
+    </div>
+  </div>
+</div>
+
+<!-- SOLICITAR INSUMO -->
+<div id="modal-insumo" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Solicitar Insumo Técnico</h3>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-insumo')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input id="insumo-accion-id" type="hidden">
+      <form id="form-insumo">
+        <div class="form-grid">
+          <div class="field">
+            <label class="required">Tipo de insumo</label>
+            <select id="insumo-tipo">
+              <option value="">— Seleccionar —</option>
+              <option value="EDUCACION">Educación</option>
+              <option value="EXPERIENCIA">Experiencia</option>
+              <option value="EDUCACION_EXPERIENCIA">Educación y Experiencia</option>
+              <option value="LICENCIA_CONDUCCION">Licencia de conducción</option>
+              <option value="CONDICIONES_PARTICIPACION">Condiciones de participación</option>
+              <option value="OTROS">Otros</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Especificación (si es Otros)</label>
+            <input id="insumo-otro" type="text" placeholder="Describir…">
+          </div>
+          <div class="field">
+            <label>Equipo responsable</label>
+            <input id="insumo-equipo" type="text" placeholder="Ej: VRM, Gestión Humana">
+          </div>
+          <div class="field">
+            <label>Responsable (usuario del sistema)</label>
+            <select id="insumo-responsable"></select>
+          </div>
+          <div class="field">
+            <label>Fecha límite de entrega</label>
+            <input id="insumo-limite" type="date">
+          </div>
+          <div class="field">
+            <label>Observaciones</label>
+            <input id="insumo-obs" type="text" placeholder="Notas adicionales">
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-insumo')">Cancelar</button>
+      <button class="btn btn-primary" onclick="Modals.submitInsumo()">Solicitar insumo</button>
+    </div>
+  </div>
+</div>
+
+<!-- REGISTRAR RESPUESTA -->
+<div id="modal-respuesta" class="modal-overlay">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-header">
+      <h3>Registrar Respuesta</h3>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-respuesta')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input id="resp-accion-id" type="hidden">
+      <form id="form-respuesta">
+        <div class="form-grid">
+          <div class="field">
+            <label class="required">Tipo de respuesta</label>
+            <select id="resp-tipo">
+              <option value="">— Seleccionar —</option>
+              <option value="MEMORANDO">Memorando</option>
+              <option value="CONTESTACION">Contestación</option>
+              <option value="IMPUGNACION">Impugnación</option>
+              <option value="RECURSO">Recurso</option>
+              <option value="OTROS">Otros</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Postura</label>
+            <select id="resp-postura">
+              <option value="">— Seleccionar —</option>
+              <option value="ALLANAMIENTO">Allanamiento</option>
+              <option value="DEFENSA">Defensa</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Fecha de envío</label>
+            <input id="resp-fecha" type="date">
+          </div>
+          <div class="field span-2">
+            <label>Observaciones</label>
+            <textarea id="resp-obs" placeholder="Notas sobre la respuesta…"></textarea>
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-respuesta')">Cancelar</button>
+      <button class="btn btn-primary" onclick="Modals.submitRespuesta()">Registrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- CAMBIAR ETAPA -->
+<div id="modal-etapa" class="modal-overlay">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-header">
+      <h3>Cambiar Etapa</h3>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-etapa')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input id="etapa-accion-id" type="hidden">
+      <div class="field">
+        <label>Nueva etapa</label>
+        <select id="etapa-select">
+          <option value="REGISTRADO">Registrado</option>
+          <option value="ESPERA_INSUMOS">En espera de insumos</option>
+          <option value="EN_RESPUESTA">En elaboración de respuesta</option>
+          <option value="ENVIADO">Enviado</option>
+          <option value="EN_ESPERA_FALLO">En espera de fallo</option>
+          <option value="CERRADO">Cerrado</option>
+          <option value="VENCIDO">Vencido</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-etapa')">Cancelar</button>
+      <button class="btn btn-primary" onclick="Modals.submitCambiarEtapa()">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ASIGNAR RESPONSABLES -->
+<div id="modal-asignacion" class="modal-overlay">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <h3>Asignar Responsables</h3>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-asignacion')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input id="asig-accion-id" type="hidden">
+      <div class="form-grid">
+        <div class="field span-2">
+          <label>Abogado responsable</label>
+          <select id="asig-abogado"></select>
+        </div>
+        <div class="field span-2">
+          <label>Supervisor</label>
+          <select id="asig-supervisor"></select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-asignacion')">Cancelar</button>
+      <button class="btn btn-primary" onclick="Modals.submitAsignacion()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- HISTORIAL PARTICIPANTE -->
+<div id="modal-historial" class="modal-overlay">
+  <div class="modal" style="max-width:700px">
+    <div class="modal-header">
+      <div>
+        <h3 id="modal-historial-nombre">Participante</h3>
+        <div class="text-muted text-small" id="modal-historial-count"></div>
+      </div>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-historial')">✕</button>
+    </div>
+    <div class="modal-body" id="modal-historial-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-historial')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- NUEVO PARTICIPANTE -->
+<div id="modal-nuevo-participante" class="modal-overlay">
+  <div class="modal" style="max-width:580px">
+    <div class="modal-header">
+      <h3>Nuevo Empleado / Participante</h3>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-nuevo-participante')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="form-nuevo-participante">
+        <div class="form-grid">
+          <div class="field">
+            <label>Nº Inscripción</label>
+            <input id="np-inscripcion" type="text" placeholder="INS-001">
+          </div>
+          <div class="field">
+            <label class="required">Tipo de documento</label>
+            <select id="np-tipo-doc">
+              <option value="CC">Cédula de ciudadanía (CC)</option>
+              <option value="CE">Cédula de extranjería (CE)</option>
+              <option value="TI">Tarjeta de identidad (TI)</option>
+              <option value="NIT">NIT</option>
+              <option value="PAS">Pasaporte</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="required">Número de documento</label>
+            <input id="np-num-doc" type="text" placeholder="Número">
+          </div>
+          <div class="field">
+            <label class="required">Nombres</label>
+            <input id="np-nombres" type="text" placeholder="Nombres completos">
+          </div>
+          <div class="field">
+            <label class="required">Apellidos</label>
+            <input id="np-apellidos" type="text" placeholder="Apellidos completos">
+          </div>
+          <div class="field">
+            <label>Empleo</label>
+            <input id="np-empleo" type="text" placeholder="Denominación del empleo">
+          </div>
+          <div class="field">
+            <label>Nivel</label>
+            <input id="np-nivel" type="text" placeholder="Técnico, Profesional, Directivo…">
+          </div>
+          <div class="field">
+            <label>Modalidad</label>
+            <input id="np-modalidad" type="text" placeholder="Concurso de Méritos, Encargo…">
+          </div>
+          <div class="field">
+            <label>Género</label>
+            <select id="np-genero">
+              <option value="">— Seleccionar —</option>
+              <option value="Masculino">Masculino</option>
+              <option value="Femenino">Femenino</option>
+              <option value="Otro">Otro</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Estado en el proceso</label>
+            <input id="np-estado" type="text" placeholder="Inscrito, Aceptado, Citado…">
+          </div>
+          <div class="field">
+            <label>Email</label>
+            <input id="np-email" type="email" placeholder="correo@ejemplo.com">
+          </div>
+          <div class="field">
+            <label>Teléfono</label>
+            <input id="np-telefono" type="text" placeholder="+57 300 000 0000">
+          </div>
+          <div class="field span-2">
+            <label>Dirección</label>
+            <input id="np-direccion" type="text" placeholder="Dirección de residencia">
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-nuevo-participante')">Cancelar</button>
+      <button class="btn btn-primary" onclick="Modals.submitNuevoParticipante()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- NUEVO PROCESO -->
+<div id="modal-proceso" class="modal-overlay">
+  <div class="modal" style="max-width:540px">
+    <div class="modal-header">
+      <h3>Nuevo Proceso</h3>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-proceso')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="form-proceso">
+        <div class="form-grid">
+          <div class="field">
+            <label class="required">Código</label>
+            <input id="proc-codigo" type="text" placeholder="Ej: CONC-2024-001">
+          </div>
+          <div class="field">
+            <label class="required">Tipo de proceso</label>
+            <select id="proc-tipo">
+              <option value="">— Seleccionar —</option>
+              <option value="CONCURSO_MERITOS">Concurso de méritos</option>
+              <option value="ENCARGO">Encargo</option>
+              <option value="ASCENSO">Ascenso</option>
+              <option value="CONVOCATORIA_ESPECIAL">Convocatoria especial</option>
+              <option value="OTRO">Otro</option>
+            </select>
+          </div>
+          <div class="field span-2">
+            <label class="required">Nombre del proceso</label>
+            <input id="proc-nombre" type="text" placeholder="Nombre completo del proceso">
+          </div>
+          <div class="field span-2">
+            <label class="required">Entidad convocante</label>
+            <input id="proc-entidad" type="text" placeholder="Ej: EAAB-ESP, INPEC">
+          </div>
+          <div class="field">
+            <label>Fecha de inicio</label>
+            <input id="proc-inicio" type="date">
+          </div>
+          <div class="field">
+            <label>Fecha estimada de cierre</label>
+            <input id="proc-cierre" type="date">
+          </div>
+          <div class="field span-2">
+            <label>Descripción</label>
+            <textarea id="proc-desc" placeholder="Descripción general del proceso…"></textarea>
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-proceso')">Cancelar</button>
+      <button class="btn btn-primary" onclick="Modals.submitProceso()">Crear proceso</button>
+    </div>
+  </div>
+</div>
+
+<!-- ASIGNAR USUARIO A PROCESO -->
+<div id="modal-aup" class="modal-overlay">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <div>
+        <h3>Asignar Usuario</h3>
+        <div class="text-muted text-small" id="aup-proceso-nombre"></div>
+      </div>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-aup')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input id="aup-proceso-id" type="hidden">
+      <form id="form-aup">
+        <div class="form-grid">
+          <div class="field span-2">
+            <label class="required">Usuario</label>
+            <select id="aup-usuario"></select>
+          </div>
+          <div class="field span-2">
+            <label class="required">Rol en el proceso</label>
+            <select id="aup-rol">
+              <option value="">— Seleccionar —</option>
+              <option value="COORDINADOR">Coordinador</option>
+              <option value="ABOGADO_PRINCIPAL">Abogado principal</option>
+              <option value="ABOGADO_APOYO">Abogado de apoyo</option>
+              <option value="TECNICO_INSUMOS">Técnico de insumos</option>
+              <option value="SUPERVISOR">Supervisor</option>
+              <option value="CONSULTOR">Consultor</option>
+            </select>
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-aup')">Cancelar</button>
+      <button class="btn btn-primary" onclick="Modals.submitAUP()">Asignar</button>
+    </div>
+  </div>
+</div>
+
+<!-- NUEVO USUARIO -->
+<div id="modal-usuario" class="modal-overlay">
+  <div class="modal" style="max-width:540px">
+    <div class="modal-header">
+      <h3>Nuevo Usuario</h3>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-usuario')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="form-usuario">
+        <div class="form-grid">
+          <div class="field">
+            <label class="required">Nombres</label>
+            <input id="usu-nombres" type="text" placeholder="Nombres completos">
+          </div>
+          <div class="field">
+            <label class="required">Apellidos</label>
+            <input id="usu-apellidos" type="text" placeholder="Apellidos completos">
+          </div>
+          <div class="field">
+            <label class="required">Email institucional</label>
+            <input id="usu-email" type="email" placeholder="correo@entidad.gov.co">
+          </div>
+          <div class="field">
+            <label class="required">Username</label>
+            <input id="usu-username" type="text" placeholder="nombre.apellido">
+          </div>
+          <div class="field">
+            <label class="required">Contraseña inicial</label>
+            <input id="usu-password" type="password" placeholder="Mínimo 8 caracteres">
+          </div>
+          <div class="field">
+            <label>Rol global</label>
+            <select id="usu-rol">
+              <option value="GESTOR">Gestor</option>
+              <option value="CONSULTOR">Consultor</option>
+              <option value="ADMIN">Administrador</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Cargo</label>
+            <input id="usu-cargo" type="text" placeholder="Ej: Abogado Especialista">
+          </div>
+          <div class="field">
+            <label>Especialidad / Área</label>
+            <input id="usu-especialidad" type="text" placeholder="Ej: Abogado, Técnico VRM">
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-usuario')">Cancelar</button>
+      <button class="btn btn-primary" onclick="Modals.submitUsuario()">Crear usuario</button>
+    </div>
+  </div>
+</div>
+
+<!-- IMPORTAR PARTICIPANTES -->
+<div id="modal-importar" class="modal-overlay">
+  <div class="modal" style="max-width:620px">
+    <div class="modal-header">
+      <div>
+        <h3>Importar Base de Empleados</h3>
+        <div class="text-muted text-small">Carga masiva desde Excel o JSON</div>
+      </div>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-importar')">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <!-- Tabs internos -->
+      <div class="tabs" style="margin-bottom:16px">
+        <button class="tab-btn active" onclick="Views._tab(this,'imp-tab-excel')">📊 Desde Excel</button>
+        <button class="tab-btn" onclick="Views._tab(this,'imp-tab-json')">{ } Desde JSON</button>
+      </div>
+
+      <!-- Tab Excel -->
+      <div id="imp-tab-excel" class="tab-panel active">
+        <div class="field" style="margin-bottom:12px">
+          <label>Archivo Excel (.xlsx)</label>
+          <input id="imp-archivo" type="file" accept=".xlsx,.xls"
+            style="padding:6px;background:var(--bg-3);border:1px solid var(--border-2);border-radius:var(--radius);color:var(--text);width:100%">
+          <div class="hint" style="margin-top:4px">
+            Usa la misma estructura de la plantilla descargable.
+            Columnas: Nº Inscripción, Tipo Doc, Nº Documento, Nombres, Apellidos, Empleo, Nivel, Modalidad, Género, Estado en el Proceso, Email, Teléfono, Dirección.
+          </div>
+        </div>
+        <button id="imp-btn-excel" class="btn btn-primary" onclick="Modals.submitImportarExcel()">📂 Importar Excel</button>
+      </div>
+
+      <!-- Tab JSON -->
+      <div id="imp-tab-json" class="tab-panel">
+        <div class="field" style="margin-bottom:12px">
+          <label>Pega el JSON (array de empleados)</label>
+          <textarea id="imp-json-area" style="min-height:180px;font-family:var(--font-mono);font-size:11px"
+            placeholder='[
+  {
+    "numero_inscripcion": "INS-001",
+    "tipo_documento": "CC",
+    "numero_documento": "12345678",
+    "nombres": "Juan",
+    "apellidos": "Pérez",
+    "empleo": "Técnico Operativo",
+    "nivel": "Técnico",
+    "modalidad": "Concurso de Méritos",
+    "genero": "Masculino",
+    "estado_proceso": "Inscrito"
+  }
+]'></textarea>
+        </div>
+        <button id="imp-btn-json" class="btn btn-primary" onclick="Modals.submitImportarJSON()">{ } Importar JSON</button>
+      </div>
+
+      <!-- Opción actualizar existentes -->
+      <div style="display:flex;align-items:center;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+        <input id="imp-actualizar" type="checkbox" style="width:14px;height:14px;accent-color:var(--gold)">
+        <label for="imp-actualizar" style="font-size:12px;color:var(--text-2);cursor:pointer">
+          Actualizar empleados ya existentes (mismo tipo + número de documento)
+        </label>
+      </div>
+
+      <!-- Resultado -->
+      <div id="imp-resultado"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-importar')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDITAR PARTICIPANTE -->
+<div id="modal-editar-participante" class="modal-overlay">
+  <div class="modal" style="max-width:580px">
+    <div class="modal-header">
+      <h3>Editar Empleado</h3>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-editar-participante')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input id="ep-id" type="hidden">
+      <div class="form-grid">
+        <div class="field">
+          <label>Nº Inscripción</label>
+          <input id="ep-numero_inscripcion" type="text" placeholder="INS-001">
+        </div>
+        <div class="field">
+          <label class="required">Tipo de documento</label>
+          <select id="ep-tipo_documento">
+            <option value="CC">CC</option><option value="CE">CE</option>
+            <option value="TI">TI</option><option value="NIT">NIT</option><option value="PAS">Pasaporte</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="required">Nº Documento</label>
+          <input id="ep-numero_documento" type="text">
+        </div>
+        <div class="field">
+          <label class="required">Nombres</label>
+          <input id="ep-nombres" type="text">
+        </div>
+        <div class="field">
+          <label class="required">Apellidos</label>
+          <input id="ep-apellidos" type="text">
+        </div>
+        <div class="field">
+          <label>Empleo</label>
+          <input id="ep-empleo" type="text" placeholder="Denominación del empleo">
+        </div>
+        <div class="field">
+          <label>Nivel</label>
+          <input id="ep-nivel" type="text" placeholder="Técnico, Profesional…">
+        </div>
+        <div class="field">
+          <label>Modalidad</label>
+          <input id="ep-modalidad" type="text" placeholder="Concurso de Méritos…">
+        </div>
+        <div class="field">
+          <label>Género</label>
+          <select id="ep-genero">
+            <option value="">— Seleccionar —</option>
+            <option value="Masculino">Masculino</option>
+            <option value="Femenino">Femenino</option>
+            <option value="Otro">Otro</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Estado en el proceso</label>
+          <input id="ep-estado_proceso" type="text" placeholder="Inscrito, Aceptado, Citado…">
+        </div>
+        <div class="field">
+          <label>Email</label>
+          <input id="ep-email" type="email">
+        </div>
+        <div class="field">
+          <label>Teléfono</label>
+          <input id="ep-telefono" type="text">
+        </div>
+        <div class="field span-2">
+          <label>Dirección</label>
+          <input id="ep-direccion" type="text">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-editar-participante')">Cancelar</button>
+      <button class="btn btn-primary" onclick="Modals.submitEditarParticipante()">Guardar cambios</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div id="toasts"></div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
