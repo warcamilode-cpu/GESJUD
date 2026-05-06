@@ -1,16 +1,39 @@
+# Python
 __pycache__/
 *.py[cod]
 *.pyo
+*.pyd
+.Python
+
+# Entornos virtuales
 .env
 .venv/
 venv/
 env/
+ENV/
 
+# Base de datos (NO subir)
 data/*.db
 data/*.db-shm
 data/*.db-wal
 
+# Repositorio de archivos subidos (NO subir)
 repositorio/
 
+# Logs
 *.log
+logs/
+
+# IDEs
 .DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Claude Code
+.claude/
+
+# Temporales
+*.tmp
+*.bak

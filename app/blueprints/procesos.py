@@ -67,9 +67,9 @@ def actualizar_proceso(proceso_id):
     proceso = db.get_or_404(Proceso, proceso_id)
     data = request.get_json(silent=True) or {}
 
-    for campo in ["nombre", "descripcion", "entidad"]:
-        if campo in data:
-            setattr(proceso, campo, data[campo])
+    for campo in ["codigo", "nombre", "descripcion", "entidad"]:
+        if campo in data and data[campo]:
+            setattr(proceso, campo, data[campo].upper() if campo == "codigo" else data[campo])
     for campo in ["fecha_inicio", "fecha_cierre"]:
         if campo in data:
             setattr(proceso, campo, parse_fecha(data[campo]))

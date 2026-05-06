@@ -57,10 +57,6 @@
       <div class="nav-item active" data-view="dashboard">
         <span class="nav-icon">📊</span> Dashboard
       </div>
-      <div class="nav-item" data-view="bandeja">
-        <span class="nav-icon">📥</span> Mi Bandeja
-        <span class="nav-badge">0</span>
-      </div>
       <div class="nav-item" data-view="acciones">
         <span class="nav-icon">⚖</span> Acciones
       </div>
@@ -100,7 +96,6 @@
   <!-- MAIN CONTENT -->
   <main id="main">
     <div id="view-dashboard"       class="view active"></div>
-    <div id="view-bandeja"         class="view"></div>
     <div id="view-acciones"        class="view"></div>
     <div id="view-detalle-accion"  class="view"></div>
     <div id="view-participantes"   class="view"></div>
@@ -113,7 +108,7 @@
 
 <!-- NUEVA ACCIÓN -->
 <div id="modal-nueva-accion" class="modal-overlay">
-  <div class="modal">
+  <div class="modal" style="max-width:600px">
     <div class="modal-header">
       <h3>Nueva Acción Judicial</h3>
       <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-nueva-accion')">✕</button>
@@ -125,10 +120,9 @@
             <label class="required">Tipo de acción</label>
             <select id="na-tipo">
               <option value="">— Seleccionar —</option>
-              <option value="TUTELA_PRIMERA">Tutela Primera Instancia</option>
-              <option value="TUTELA_SEGUNDA">Tutela Segunda Instancia</option>
-              <option value="IMPUGNACION">Impugnación</option>
-              <option value="DESACATO">Desacato</option>
+              <option value="TUTELA">Tutela</option>
+              <option value="DERECHO_PETICION">Derecho de Petición</option>
+              <option value="PQRS">PQRS</option>
               <option value="OTROS">Otros</option>
             </select>
           </div>
@@ -153,14 +147,13 @@
             <input id="na-f-vencimiento" type="date">
           </div>
 
-          <!-- Accionante -->
+          <!-- Accionantes (múltiples) -->
           <div class="field span-2">
-            <label>Accionante</label>
-            <div style="background:var(--bg-3);border:1px solid var(--border-2);border-radius:var(--radius);padding:6px 10px;font-size:11px;color:var(--text-2);margin-bottom:6px" id="na-participante-display">
-              Sin accionante seleccionado
+            <label>Accionante(s) <span style="font-size:10px;color:var(--text-3)">(puede haber más de uno)</span></label>
+            <div id="na-accionantes-chips" style="min-height:28px;margin-bottom:6px;display:flex;flex-wrap:wrap;align-items:center">
+              <span style="color:var(--text-3);font-size:11px">Sin accionantes seleccionados</span>
             </div>
-            <input id="na-participante-id" type="hidden">
-            <input id="na-buscar-p" class="filter-input" placeholder="Buscar accionante por cédula o nombre…"
+            <input id="na-buscar-p" class="filter-input" placeholder="Buscar por inscripción, cédula o nombre…"
               oninput="Modals.buscarParticipanteModal()">
             <div id="na-resultados-p" class="search-results" style="margin-top:4px"></div>
           </div>
@@ -170,8 +163,21 @@
             <select id="na-abogado"></select>
           </div>
           <div class="field">
-            <label>Supervisor</label>
+            <label>Responsable Equipo Técnico</label>
             <select id="na-supervisor"></select>
+          </div>
+          <!-- Checkboxes -->
+          <div class="field span-2">
+            <div style="display:flex;gap:24px;flex-wrap:wrap;padding:10px;background:var(--bg-3);border:1px solid var(--border-2);border-radius:var(--radius)">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--text-2)">
+                <input id="na-reclamacion-previa" type="checkbox" style="width:auto;accent-color:var(--gold)">
+                <span>Presentó <strong>reclamación previa</strong></span>
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--text-2)">
+                <input id="na-cambio-estado" type="checkbox" style="width:auto;accent-color:var(--gold)">
+                <span>Implica <strong>cambio de estado</strong></span>
+              </label>
+            </div>
           </div>
           <div class="field span-2">
             <label>Observaciones</label>
@@ -198,29 +204,53 @@
       <input id="insumo-accion-id" type="hidden">
       <form id="form-insumo">
         <div class="form-grid">
+          <!-- Checkboxes para múltiples tipos -->
+          <div class="field span-2">
+            <label class="required">Tipos de insumo (selecciona uno o más)</label>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;background:var(--bg-3);border:1px solid var(--border-2);border-radius:var(--radius);padding:10px">
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
+                <input type="checkbox" class="insumo-tipo-chk" value="EDUCACION" style="accent-color:var(--gold)"> Educación
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
+                <input type="checkbox" class="insumo-tipo-chk" value="EXPERIENCIA" style="accent-color:var(--gold)"> Experiencia
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
+                <input type="checkbox" class="insumo-tipo-chk" value="LICENCIA_CONDUCCION" style="accent-color:var(--gold)"> Licencia de conducción
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
+                <input type="checkbox" class="insumo-tipo-chk" value="CONDICIONES_PARTICIPACION" style="accent-color:var(--gold)"> Condiciones participación
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
+                <input type="checkbox" class="insumo-tipo-chk" value="CERTIFICADOS" style="accent-color:var(--gold)"> Certificados
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
+                <input type="checkbox" class="insumo-tipo-chk" value="OTROS" style="accent-color:var(--gold)"> Otros
+              </label>
+            </div>
+          </div>
+          <div class="field span-2">
+            <label>Especificación adicional</label>
+            <input id="insumo-otro" type="text" placeholder="Descripción si marcaste Otros u otra aclaración…">
+          </div>
           <div class="field">
-            <label class="required">Tipo de insumo</label>
-            <select id="insumo-tipo">
-              <option value="">— Seleccionar —</option>
-              <option value="EDUCACION">Educación</option>
-              <option value="EXPERIENCIA">Experiencia</option>
-              <option value="EDUCACION_EXPERIENCIA">Educación y Experiencia</option>
-              <option value="LICENCIA_CONDUCCION">Licencia de conducción</option>
-              <option value="CONDICIONES_PARTICIPACION">Condiciones de participación</option>
-              <option value="OTROS">Otros</option>
+            <label>Instancia</label>
+            <select id="insumo-instancia">
+              <option value="PRIMERA">Primera instancia</option>
+              <option value="SEGUNDA">Segunda instancia</option>
             </select>
           </div>
           <div class="field">
-            <label>Especificación (si es Otros)</label>
-            <input id="insumo-otro" type="text" placeholder="Describir…">
-          </div>
-          <div class="field">
-            <label>Equipo responsable</label>
+            <label>Equipo / Dependencia responsable</label>
             <input id="insumo-equipo" type="text" placeholder="Ej: VRM, Gestión Humana">
           </div>
-          <div class="field">
-            <label>Responsable (usuario del sistema)</label>
-            <select id="insumo-responsable"></select>
+          <div class="field span-2">
+            <label>Responsable del insumo</label>
+            <select id="insumo-responsable-id" style="margin-bottom:6px">
+              <option value="">— Sin asignar / Externo —</option>
+            </select>
+            <input id="insumo-responsable-nombre" type="text"
+              placeholder="O escribe el nombre si no está en la lista…"
+              oninput="if(this.value)document.getElementById('insumo-responsable-id').value=''">
           </div>
           <div class="field">
             <label>Fecha límite de entrega</label>
@@ -300,13 +330,24 @@
       <div class="field">
         <label>Nueva etapa</label>
         <select id="etapa-select">
-          <option value="REGISTRADO">Registrado</option>
-          <option value="ESPERA_INSUMOS">En espera de insumos</option>
-          <option value="EN_RESPUESTA">En elaboración de respuesta</option>
-          <option value="ENVIADO">Enviado</option>
-          <option value="EN_ESPERA_FALLO">En espera de fallo</option>
-          <option value="CERRADO">Cerrado</option>
-          <option value="VENCIDO">Vencido</option>
+          <optgroup label="Flujo obligatorio">
+            <option value="REGISTRADO">Registrado</option>
+            <option value="ESPERA_INSUMOS">En espera de insumos</option>
+            <option value="EN_RESPUESTA">Elaborando respuesta</option>
+            <option value="RESPUESTA_ENVIADA">Respuesta enviada</option>
+            <option value="ESPERA_FALLO_PRIMERA">En espera de fallo 1ª instancia</option>
+            <option value="FALLO_PRIMERA">Fallo de primera instancia</option>
+          </optgroup>
+          <optgroup label="Segunda instancia (opcional)">
+            <option value="IMPUGNACION_RECIBIDA">Impugnación recibida</option>
+            <option value="EN_RESPUESTA_SEGUNDA">Elaborando respuesta 2ª instancia</option>
+            <option value="ESPERA_FALLO_SEGUNDA">En espera de fallo 2ª instancia</option>
+            <option value="FALLO_SEGUNDA">Fallo de segunda instancia</option>
+          </optgroup>
+          <optgroup label="Cierre">
+            <option value="CERRADO">Cerrado</option>
+            <option value="VENCIDO">Vencido</option>
+          </optgroup>
         </select>
       </div>
     </div>
@@ -332,7 +373,7 @@
           <select id="asig-abogado"></select>
         </div>
         <div class="field span-2">
-          <label>Supervisor</label>
+          <label>Responsable Equipo Técnico</label>
           <select id="asig-supervisor"></select>
         </div>
       </div>
@@ -389,13 +430,9 @@
             <label class="required">Número de documento</label>
             <input id="np-num-doc" type="text" placeholder="Número">
           </div>
-          <div class="field">
-            <label class="required">Nombres</label>
-            <input id="np-nombres" type="text" placeholder="Nombres completos">
-          </div>
-          <div class="field">
-            <label class="required">Apellidos</label>
-            <input id="np-apellidos" type="text" placeholder="Apellidos completos">
+          <div class="field span-2">
+            <label class="required">Nombre completo</label>
+            <input id="np-nombre-completo" type="text" placeholder="Nombre y apellidos completos">
           </div>
           <div class="field">
             <label>Empleo</label>
@@ -462,11 +499,9 @@
             <label class="required">Tipo de proceso</label>
             <select id="proc-tipo">
               <option value="">— Seleccionar —</option>
-              <option value="CONCURSO_MERITOS">Concurso de méritos</option>
-              <option value="ENCARGO">Encargo</option>
-              <option value="ASCENSO">Ascenso</option>
-              <option value="CONVOCATORIA_ESPECIAL">Convocatoria especial</option>
-              <option value="OTRO">Otro</option>
+              <option value="PROCESO_SELECCION">Proceso de Selección</option>
+              <option value="CONCURSO_MERITOS">Concurso de Méritos</option>
+              <option value="CONCURSO_INTERNO">Concurso Interno</option>
             </select>
           </div>
           <div class="field span-2">
@@ -597,15 +632,21 @@
 
 <!-- IMPORTAR PARTICIPANTES -->
 <div id="modal-importar" class="modal-overlay">
-  <div class="modal" style="max-width:620px">
+  <div class="modal" style="max-width:640px">
     <div class="modal-header">
       <div>
-        <h3>Importar Base de Empleados</h3>
-        <div class="text-muted text-small">Carga masiva desde Excel o JSON</div>
+        <h3>Cargar Base de Aspirantes</h3>
+        <div class="text-muted text-small">Importación masiva desde Excel o JSON</div>
       </div>
       <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-importar')">✕</button>
     </div>
     <div class="modal-body">
+
+      <!-- Selector de proceso — OBLIGATORIO -->
+      <div class="field" style="margin-bottom:16px;padding:12px;background:rgba(201,146,58,.06);border:1px solid var(--gold-dim);border-radius:var(--radius)">
+        <label class="required" style="color:var(--gold-light)">Proceso de selección al que pertenecen los aspirantes</label>
+        <select id="imp-proceso" style="width:100%;margin-top:6px;background:var(--bg-3);border:1px solid var(--border-2);border-radius:var(--radius);color:var(--text);font-family:var(--font-mono);font-size:12px;padding:8px 10px;outline:none"></select>
+      </div>
 
       <!-- Tabs internos -->
       <div class="tabs" style="margin-bottom:16px">
@@ -619,9 +660,9 @@
           <label>Archivo Excel (.xlsx)</label>
           <input id="imp-archivo" type="file" accept=".xlsx,.xls"
             style="padding:6px;background:var(--bg-3);border:1px solid var(--border-2);border-radius:var(--radius);color:var(--text);width:100%">
-          <div class="hint" style="margin-top:4px">
-            Usa la misma estructura de la plantilla descargable.
-            Columnas: Nº Inscripción, Tipo Doc, Nº Documento, Nombres, Apellidos, Empleo, Nivel, Modalidad, Género, Estado en el Proceso, Email, Teléfono, Dirección.
+          <div class="hint" style="margin-top:6px;line-height:1.6">
+            Descarga la plantilla y completa las columnas:<br>
+            <strong>Nº Inscripción · Tipo Doc * · Nº Documento * · Nombre Completo * · Empleo · Nivel · Modalidad · Género · Estado en el Proceso · Email · Teléfono · Dirección</strong>
           </div>
         </div>
         <button id="imp-btn-excel" class="btn btn-primary" onclick="Modals.submitImportarExcel()">📂 Importar Excel</button>
@@ -630,15 +671,14 @@
       <!-- Tab JSON -->
       <div id="imp-tab-json" class="tab-panel">
         <div class="field" style="margin-bottom:12px">
-          <label>Pega el JSON (array de empleados)</label>
-          <textarea id="imp-json-area" style="min-height:180px;font-family:var(--font-mono);font-size:11px"
+          <label>Pega el JSON (array de aspirantes)</label>
+          <textarea id="imp-json-area" style="min-height:160px;font-family:var(--font-mono);font-size:11px"
             placeholder='[
   {
     "numero_inscripcion": "INS-001",
     "tipo_documento": "CC",
     "numero_documento": "12345678",
-    "nombres": "Juan",
-    "apellidos": "Pérez",
+    "nombre_completo": "Juan Pérez García",
     "empleo": "Técnico Operativo",
     "nivel": "Técnico",
     "modalidad": "Concurso de Méritos",
@@ -650,18 +690,20 @@
         <button id="imp-btn-json" class="btn btn-primary" onclick="Modals.submitImportarJSON()">{ } Importar JSON</button>
       </div>
 
-      <!-- Opción actualizar existentes -->
+      <!-- Opción actualizar -->
       <div style="display:flex;align-items:center;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
         <input id="imp-actualizar" type="checkbox" style="width:14px;height:14px;accent-color:var(--gold)">
         <label for="imp-actualizar" style="font-size:12px;color:var(--text-2);cursor:pointer">
-          Actualizar empleados ya existentes (mismo tipo + número de documento)
+          Actualizar registros existentes si coincide el documento en este proceso
         </label>
       </div>
 
-      <!-- Resultado -->
       <div id="imp-resultado"></div>
     </div>
     <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Views._descargarPlantilla()" style="margin-right:auto">
+        ⬇ Descargar plantilla
+      </button>
       <button class="btn btn-secondary" onclick="Modal.close('modal-importar')">Cerrar</button>
     </div>
   </div>
@@ -669,9 +711,9 @@
 
 <!-- EDITAR PARTICIPANTE -->
 <div id="modal-editar-participante" class="modal-overlay">
-  <div class="modal" style="max-width:580px">
+  <div class="modal" style="max-width:560px">
     <div class="modal-header">
-      <h3>Editar Empleado</h3>
+      <h3>Editar Aspirante</h3>
       <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-editar-participante')">✕</button>
     </div>
     <div class="modal-body">
@@ -692,15 +734,11 @@
           <label class="required">Nº Documento</label>
           <input id="ep-numero_documento" type="text">
         </div>
-        <div class="field">
-          <label class="required">Nombres</label>
-          <input id="ep-nombres" type="text">
+        <div class="field span-2">
+          <label class="required">Nombre completo</label>
+          <input id="ep-nombre_completo" type="text" placeholder="Nombre y apellidos">
         </div>
-        <div class="field">
-          <label class="required">Apellidos</label>
-          <input id="ep-apellidos" type="text">
-        </div>
-        <div class="field">
+        <div class="field span-2">
           <label>Empleo</label>
           <input id="ep-empleo" type="text" placeholder="Denominación del empleo">
         </div>
@@ -723,7 +761,7 @@
         </div>
         <div class="field">
           <label>Estado en el proceso</label>
-          <input id="ep-estado_proceso" type="text" placeholder="Inscrito, Aceptado, Citado…">
+          <input id="ep-estado_proceso" type="text" placeholder="Inscrito, Aceptado…">
         </div>
         <div class="field">
           <label>Email</label>
@@ -742,6 +780,394 @@
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="Modal.close('modal-editar-participante')">Cancelar</button>
       <button class="btn btn-primary" onclick="Modals.submitEditarParticipante()">Guardar cambios</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDITAR ACCIÓN -->
+<div id="modal-editar-accion" class="modal-overlay">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-header">
+      <h3>Editar Acción Judicial</h3>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-editar-accion')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input id="ea-id" type="hidden">
+      <div class="form-grid">
+        <div class="field">
+          <label>Radicado</label>
+          <input id="ea-radicado" type="text" placeholder="Ej: 2024-00123">
+        </div>
+        <div class="field span-2">
+          <label>Juzgado</label>
+          <input id="ea-juzgado" type="text" placeholder="Nombre del juzgado">
+        </div>
+        <div class="field span-2">
+          <label>Tema</label>
+          <input id="ea-tema" type="text" placeholder="Tema principal de la acción">
+        </div>
+        <div class="field">
+          <label>Fecha de recepción</label>
+          <input id="ea-f-recepcion" type="date">
+        </div>
+        <div class="field">
+          <label>Fecha de vencimiento</label>
+          <input id="ea-f-vencimiento" type="date">
+        </div>
+        <!-- Checkboxes -->
+        <div class="field span-2">
+          <div style="display:flex;gap:24px;flex-wrap:wrap;padding:10px;background:var(--bg-3);border:1px solid var(--border-2);border-radius:var(--radius)">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--text-2)">
+              <input id="ea-reclamacion-previa" type="checkbox" style="width:auto;accent-color:var(--gold)">
+              <span>Presentó <strong>reclamación previa</strong></span>
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--text-2)">
+              <input id="ea-cambio-estado" type="checkbox" style="width:auto;accent-color:var(--gold)">
+              <span>Implica <strong>cambio de estado</strong></span>
+            </label>
+          </div>
+        </div>
+        <div class="field span-2">
+          <label>Observaciones</label>
+          <textarea id="ea-obs" placeholder="Notas adicionales…"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-editar-accion')">Cancelar</button>
+      <button class="btn btn-primary" onclick="Modals.submitEditarAccion()">Guardar cambios</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDITAR PROCESO -->
+<div id="modal-editar-proceso" class="modal-overlay">
+  <div class="modal" style="max-width:540px">
+    <div class="modal-header">
+      <h3>Editar Proceso</h3>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-editar-proceso')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input id="ep2-id" type="hidden">
+      <div class="form-grid">
+        <div class="field">
+          <label class="required">Código</label>
+          <input id="ep2-codigo" type="text" placeholder="Ej: EAAB-2025-001">
+        </div>
+        <div class="field">
+          <label class="required">Nombre del proceso</label>
+          <input id="ep2-nombre" type="text">
+        </div>
+        <div class="field">
+          <label class="required">Entidad convocante</label>
+          <input id="ep2-entidad" type="text">
+        </div>
+        <div class="field">
+          <label>Tipo de proceso</label>
+          <select id="ep2-tipo">
+            <option value="CONCURSO_MERITOS">Concurso de méritos</option>
+            <option value="ENCARGO">Encargo</option>
+            <option value="ASCENSO">Ascenso</option>
+            <option value="CONVOCATORIA_ESPECIAL">Convocatoria especial</option>
+            <option value="OTRO">Otro</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Estado</label>
+          <select id="ep2-estado">
+            <option value="ACTIVO">Activo</option>
+            <option value="SUSPENDIDO">Suspendido</option>
+            <option value="CERRADO">Cerrado</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Fecha de inicio</label>
+          <input id="ep2-inicio" type="date">
+        </div>
+        <div class="field">
+          <label>Fecha estimada de cierre</label>
+          <input id="ep2-cierre" type="date">
+        </div>
+        <div class="field span-2">
+          <label>Descripción</label>
+          <textarea id="ep2-desc"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-editar-proceso')">Cancelar</button>
+      <button class="btn btn-primary" onclick="Modals.submitEditarProceso()">Guardar cambios</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDITAR USUARIO -->
+<div id="modal-editar-usuario" class="modal-overlay">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-header">
+      <h3>Editar Usuario</h3>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-editar-usuario')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input id="eu-id" type="hidden">
+      <div class="form-grid">
+        <div class="field">
+          <label class="required">Nombres</label>
+          <input id="eu-nombres" type="text">
+        </div>
+        <div class="field">
+          <label class="required">Apellidos</label>
+          <input id="eu-apellidos" type="text">
+        </div>
+        <div class="field span-2">
+          <label class="required">Email</label>
+          <input id="eu-email" type="email">
+        </div>
+        <div class="field">
+          <label>Cargo</label>
+          <input id="eu-cargo" type="text">
+        </div>
+        <div class="field">
+          <label>Especialidad</label>
+          <input id="eu-especialidad" type="text">
+        </div>
+        <div class="field">
+          <label>Rol global</label>
+          <select id="eu-rol">
+            <option value="GESTOR">Gestor</option>
+            <option value="CONSULTOR">Consultor</option>
+            <option value="ADMIN">Administrador</option>
+          </select>
+        </div>
+        <div class="field" style="align-self:end">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+            <input id="eu-activo" type="checkbox" style="width:auto">
+            Usuario activo
+          </label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-editar-usuario')">Cancelar</button>
+      <button class="btn btn-primary" onclick="Modals.submitEditarUsuario()">Guardar cambios</button>
+    </div>
+  </div>
+</div>
+
+<!-- SUBIR ARCHIVO -->
+<div id="modal-archivo" class="modal-overlay">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-header">
+      <h3 id="arch-modal-title">Subir documento</h3>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-archivo')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input id="arch-accion-id" type="hidden">
+      <input id="arch-seccion"   type="hidden" value="INSUMOS">
+      <form id="form-archivo">
+        <div class="form-grid">
+          <div class="field">
+            <label class="required">Tipo de documento</label>
+            <select id="arch-tipo">
+              <option value="">— Seleccionar —</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Instancia</label>
+            <select id="arch-instancia">
+              <option value="PRIMERA">Primera instancia</option>
+              <option value="SEGUNDA">Segunda instancia</option>
+            </select>
+          </div>
+          <div class="field span-2">
+            <label class="required">📂 Archivo (PDF, Word, imagen)</label>
+            <input id="arch-file" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+              style="color:var(--text-2);font-size:12px;width:100%">
+          </div>
+          <div class="field span-2" style="border-top:1px solid var(--border);padding-top:10px">
+            <label>✏ O pega texto directamente (opcional)</label>
+            <textarea id="arch-texto" class="nota-area"
+              placeholder="Pega aquí el texto del documento si prefieres no subir un archivo…"></textarea>
+            <div style="font-size:10px;color:var(--text-3);margin-top:3px">
+              Si escribes texto Y subes archivo, se guardan los dos por separado.
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-archivo')">Cancelar</button>
+      <button id="arch-btn" class="btn btn-primary" onclick="Modals.submitArchivo()">Subir</button>
+    </div>
+  </div>
+</div>
+
+<!-- EXPORTAR REPORTE -->
+<div id="modal-exportar" class="modal-overlay">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <h3>Exportar Reporte Excel</h3>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-exportar')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input id="exp-proceso-id" type="hidden">
+      <div class="form-grid">
+        <div class="field span-2">
+          <label>Proceso</label>
+          <div style="font-size:12px;color:var(--gold-light);padding:6px 10px;background:var(--bg-3);border:1px solid var(--border-2);border-radius:var(--radius)" id="exp-proceso-label">Proceso activo</div>
+        </div>
+        <div class="field span-2">
+          <label>Tipo de acción (opcional)</label>
+          <select id="exp-tipo-accion">
+            <option value="">— Todos los tipos —</option>
+            <option value="TUTELA">Tutela</option>
+            <option value="DERECHO_PETICION">Derecho de Petición</option>
+            <option value="PQRS">PQRS</option>
+            <option value="OTROS">Otros</option>
+          </select>
+        </div>
+        <div class="field span-2">
+          <label>Etapa (opcional)</label>
+          <select id="exp-etapa">
+            <option value="">— Todas las etapas —</option>
+            <option value="REGISTRADO">Registrado</option>
+            <option value="ESPERA_INSUMOS">Esp. Insumos</option>
+            <option value="EN_RESPUESTA">En Respuesta</option>
+            <option value="RESPUESTA_ENVIADA">Resp. Enviada</option>
+            <option value="ESPERA_FALLO_PRIMERA">Esp. Fallo 1ª</option>
+            <option value="FALLO_PRIMERA">Fallo 1ª Instancia</option>
+            <option value="IMPUGNACION_RECIBIDA">Impugnación</option>
+            <option value="EN_RESPUESTA_SEGUNDA">Resp. 2ª</option>
+            <option value="ESPERA_FALLO_SEGUNDA">Esp. Fallo 2ª</option>
+            <option value="FALLO_SEGUNDA">Fallo 2ª Instancia</option>
+            <option value="CERRADO">Cerrado</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-exportar')">Cancelar</button>
+      <button class="btn btn-primary" onclick="Modals.submitExportar()">⬇ Descargar Excel</button>
+    </div>
+  </div>
+</div>
+
+<!-- NUEVO RESPONSABLE -->
+<div id="modal-responsable" class="modal-overlay">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-header">
+      <h3>Nuevo Responsable</h3>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-responsable')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="form-responsable">
+        <div class="form-grid">
+          <div class="field span-2">
+            <label class="required">Nombre completo</label>
+            <input id="resp-nombre" type="text" placeholder="Ej: Dra. María Rodríguez López">
+          </div>
+          <div class="field span-2">
+            <label class="required">Cargo (selecciona o escribe)</label>
+            <!-- El cargo determina el tipo automáticamente -->
+            <select id="resp-cargo-sel" onchange="Modals._cargoChanged(this)">
+              <option value="">— Seleccionar cargo —</option>
+              <optgroup label="⚖ Abogados">
+                <option value="Abogado Especialista|ABOGADO">Abogado Especialista</option>
+                <option value="Abogado de Apoyo|ABOGADO">Abogado de Apoyo</option>
+                <option value="Coordinador Jurídico|ABOGADO">Coordinador Jurídico</option>
+                <option value="Asesor Jurídico|ABOGADO">Asesor Jurídico</option>
+                <option value="OTRO_ABOGADO|ABOGADO">Otro (abogado)…</option>
+              </optgroup>
+              <optgroup label="🔧 Equipo Técnico">
+                <option value="Técnico VRM|EQUIPO_TECNICO">Técnico VRM</option>
+                <option value="Analista Gestión Humana|EQUIPO_TECNICO">Analista Gestión Humana</option>
+                <option value="Técnico Administrativo|EQUIPO_TECNICO">Técnico Administrativo</option>
+                <option value="Analista de Carrera|EQUIPO_TECNICO">Analista de Carrera</option>
+                <option value="Técnico Licencias|EQUIPO_TECNICO">Técnico Licencias</option>
+                <option value="OTRO_TECNICO|EQUIPO_TECNICO">Otro (técnico)…</option>
+              </optgroup>
+            </select>
+            <input id="resp-cargo" type="text" placeholder="O escribe el cargo directamente…"
+              style="margin-top:6px" oninput="Modals._cargoTextoChanged(this)">
+          </div>
+          <!-- Tipo se auto-establece y se muestra como info -->
+          <div class="field span-2">
+            <label>Tipo asignado</label>
+            <div id="resp-tipo-display"
+              style="padding:8px 12px;background:var(--bg-3);border:1px solid var(--border-2);border-radius:var(--radius);font-size:12px;color:var(--text-2)">
+              Se determina automáticamente por el cargo seleccionado
+            </div>
+            <input id="resp-tipo" type="hidden" value="AMBOS">
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-responsable')">Cancelar</button>
+      <button class="btn btn-primary" onclick="Modals.submitResponsable()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDITAR RESPONSABLE -->
+<div id="modal-editar-responsable" class="modal-overlay">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-header">
+      <h3>Editar Responsable</h3>
+      <button class="btn btn-ghost btn-icon" onclick="Modal.close('modal-editar-responsable')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input id="er-id" type="hidden">
+      <form id="form-editar-responsable">
+        <div class="form-grid">
+          <div class="field span-2">
+            <label class="required">Nombre completo</label>
+            <input id="er-nombre" type="text" placeholder="Ej: Dra. María Rodríguez López">
+          </div>
+          <div class="field span-2">
+            <label class="required">Cargo</label>
+            <select id="er-cargo-sel" onchange="Modals._erCargoChanged(this)">
+              <option value="">— Seleccionar cargo —</option>
+              <optgroup label="⚖ Abogados">
+                <option value="Abogado Especialista|ABOGADO">Abogado Especialista</option>
+                <option value="Abogado de Apoyo|ABOGADO">Abogado de Apoyo</option>
+                <option value="Coordinador Jurídico|ABOGADO">Coordinador Jurídico</option>
+                <option value="Asesor Jurídico|ABOGADO">Asesor Jurídico</option>
+                <option value="OTRO_ABOGADO|ABOGADO">Otro (abogado)…</option>
+              </optgroup>
+              <optgroup label="🔧 Equipo Técnico">
+                <option value="Técnico VRM|EQUIPO_TECNICO">Técnico VRM</option>
+                <option value="Analista Gestión Humana|EQUIPO_TECNICO">Analista Gestión Humana</option>
+                <option value="Técnico Administrativo|EQUIPO_TECNICO">Técnico Administrativo</option>
+                <option value="Analista de Carrera|EQUIPO_TECNICO">Analista de Carrera</option>
+                <option value="Técnico Licencias|EQUIPO_TECNICO">Técnico Licencias</option>
+                <option value="Profesional de Apoyo|EQUIPO_TECNICO">Profesional de Apoyo</option>
+                <option value="OTRO_TECNICO|EQUIPO_TECNICO">Otro (técnico)…</option>
+              </optgroup>
+            </select>
+            <input id="er-cargo" type="text" placeholder="O escribe el cargo directamente…"
+              style="margin-top:6px" oninput="Modals._erCargoTextoChanged(this)">
+          </div>
+          <div class="field span-2">
+            <label>Tipo</label>
+            <select id="er-tipo">
+              <option value="ABOGADO">⚖ Abogado</option>
+              <option value="EQUIPO_TECNICO">🔧 Equipo Técnico</option>
+              <option value="AMBOS">Ambos</option>
+            </select>
+          </div>
+          <div class="field span-2">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+              <input id="er-activo" type="checkbox" style="width:auto;accent-color:var(--gold)">
+              Responsable activo
+            </label>
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="Modal.close('modal-editar-responsable')">Cancelar</button>
+      <button class="btn btn-primary" onclick="Modals.submitEditarResponsable()">Guardar cambios</button>
     </div>
   </div>
 </div>

@@ -82,9 +82,10 @@ def actualizar_usuario(usuario_id):
 def carga_trabajo(usuario_id):
     db.get_or_404(Usuario, usuario_id)
     etapas_activas = [
-        EtapaAccion.REGISTRADO,
-        EtapaAccion.ESPERA_INSUMOS,
-        EtapaAccion.EN_RESPUESTA,
+        EtapaAccion.REGISTRADO,        EtapaAccion.ESPERA_INSUMOS,
+        EtapaAccion.EN_RESPUESTA,      EtapaAccion.RESPUESTA_ENVIADA,
+        EtapaAccion.ESPERA_FALLO_PRIMERA, EtapaAccion.IMPUGNACION_RECIBIDA,
+        EtapaAccion.EN_RESPUESTA_SEGUNDA, EtapaAccion.ESPERA_FALLO_SEGUNDA,
     ]
     acciones = AccionJudicial.query.filter(
         AccionJudicial.abogado_responsable_id == usuario_id,
@@ -107,9 +108,10 @@ def carga_trabajo(usuario_id):
 @login_required
 def mi_bandeja():
     etapas_activas = [
-        EtapaAccion.REGISTRADO,
-        EtapaAccion.ESPERA_INSUMOS,
-        EtapaAccion.EN_RESPUESTA,
+        EtapaAccion.REGISTRADO,        EtapaAccion.ESPERA_INSUMOS,
+        EtapaAccion.EN_RESPUESTA,      EtapaAccion.RESPUESTA_ENVIADA,
+        EtapaAccion.ESPERA_FALLO_PRIMERA, EtapaAccion.IMPUGNACION_RECIBIDA,
+        EtapaAccion.EN_RESPUESTA_SEGUNDA, EtapaAccion.ESPERA_FALLO_SEGUNDA,
     ]
     acciones = AccionJudicial.query.filter(
         AccionJudicial.abogado_responsable_id == current_user.id,

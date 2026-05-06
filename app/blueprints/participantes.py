@@ -1,63 +1,113 @@
 import io
+import re
+import unicodedata
 
 from flask import Blueprint, jsonify, request, send_file
-from flask_login import login_required
+from flask_login import current_user, login_required
 
 from app import db
 from app.models.participante import Participante
+from app.models.proceso import Proceso
+
+
+# ── Normalizar tipo de documento ──────────────────────────
+_TIPO_DOC_MAP = {
+    "cc": "CC", "cedula de ciudadania": "CC", "cedula ciudadania": "CC",
+    "ce": "CE", "cedula de extranjeria": "CE",
+    "ti": "TI", "tarjeta de identidad": "TI",
+    "nit": "NIT",
+    "pas": "PAS", "pasaporte": "PAS",
+    "pep": "PEP",
+}
+
+def _normalizar_tipo_doc(valor: str) -> str:
+    """Extrae el código del tipo de documento del texto completo."""
+    if not valor:
+        return "CC"
+    v = str(valor).strip()
+    # Buscar código entre paréntesis: "Cédula de ciudadanía (CC)" → "CC"
+    m = re.search(r'\(([A-Z]+)\)', v.upper())
+    if m:
+        return m.group(1)
+    # Normalizar acentos y buscar en el mapa
+    sin_tildes = unicodedata.normalize('NFD', v.lower())
+    sin_tildes = ''.join(c for c in sin_tildes if unicodedata.category(c) != 'Mn')
+    for clave, codigo in _TIPO_DOC_MAP.items():
+        if clave in sin_tildes:
+            return codigo
+    # Si ya es un código corto válido, devolverlo en mayúsculas
+    upper = v.upper()
+    if upper in ("CC", "CE", "TI", "NIT", "PAS", "PEP"):
+        return upper
+    return v.upper()[:5]  # fallback
+
+def _quitar_tildes(texto: str) -> str:
+    """Elimina acentos/tildes de un string."""
+    nfkd = unicodedata.normalize('NFD', texto)
+    return ''.join(c for c in nfkd if unicodedata.category(c) != 'Mn')
 
 participantes_bp = Blueprint("participantes", __name__)
 
-# ── Campos permitidos para crear / actualizar ─────────────
-_CAMPOS_ESCRITURA = [
+# ── Campos para escritura ─────────────────────────────────
+_CAMPOS = [
     "numero_inscripcion", "tipo_documento", "numero_documento",
-    "nombres", "apellidos", "empleo", "nivel", "modalidad",
+    "nombre_completo", "empleo", "nivel", "modalidad",
     "genero", "estado_proceso", "email", "telefono", "direccion",
 ]
-_CAMPOS_REQUERIDOS = ["tipo_documento", "numero_documento", "nombres", "apellidos"]
+_REQUERIDOS = ["proceso_id", "tipo_documento", "numero_documento", "nombre_completo"]
 
 
-def _buscar_existente(tipo_doc: str, num_doc: str, num_inscripcion: str | None) -> Participante | None:
+def _buscar_existente(proceso_id: int, tipo_doc: str, num_doc: str,
+                      num_insc: str | None) -> "Participante | None":
     """
     Regla de unicidad:
-    - Si se provee numero_inscripcion → clave = (inscripcion, numero_documento)
-    - Si NO se provee                 → clave = (tipo_documento, numero_documento)
-    Un mismo documento puede tener varias inscripciones distintas.
+    - Con inscripción → clave = (proceso_id, numero_inscripcion, numero_documento)
+    - Sin inscripción → clave = (proceso_id, tipo_documento, numero_documento)
+    Un mismo aspirante puede tener varias inscripciones distintas en el mismo proceso.
     """
-    num_doc = str(num_doc).strip()
-    if num_inscripcion:
+    if num_insc:
         return Participante.query.filter_by(
-            numero_inscripcion=str(num_inscripcion).strip(),
+            proceso_id=proceso_id,
+            numero_inscripcion=num_insc,
             numero_documento=num_doc,
         ).first()
     return Participante.query.filter_by(
+        proceso_id=proceso_id,
         tipo_documento=tipo_doc,
         numero_documento=num_doc,
-        numero_inscripcion=None,          # solo filas sin inscripción
+        numero_inscripcion=None,
     ).first()
 
 
+def _get_proceso_or_404(proceso_id):
+    return db.get_or_404(Proceso, proceso_id)
+
+
 # ════════════════════════════════════════════════════════════
-#  LISTADO COMPLETO  (paginado + filtros)
+#  LISTADO  (paginado + filtros, REQUIERE proceso_id)
 # ════════════════════════════════════════════════════════════
 @participantes_bp.route("/", methods=["GET"])
 @login_required
 def listar_participantes():
-    q         = request.args.get("q", "").strip()
-    nivel     = request.args.get("nivel", "").strip()
+    proceso_id = request.args.get("proceso_id", type=int)
+    if not proceso_id:
+        return jsonify({"error": "Se requiere proceso_id"}), 400
+
+    q         = request.args.get("q",         "").strip()
+    nivel     = request.args.get("nivel",     "").strip()
     modalidad = request.args.get("modalidad", "").strip()
-    estado    = request.args.get("estado", "").strip()
-    genero    = request.args.get("genero", "").strip()
-    page      = max(int(request.args.get("page", 1)), 1)
+    estado    = request.args.get("estado",    "").strip()
+    genero    = request.args.get("genero",    "").strip()
+    page      = max(int(request.args.get("page",     1)), 1)
     per_page  = min(int(request.args.get("per_page", 50)), 200)
 
-    query = Participante.query
+    query = Participante.query.filter_by(proceso_id=proceso_id)
+
     if q:
         like = f"%{q}%"
         query = query.filter(db.or_(
             Participante.numero_documento.ilike(like),
-            Participante.nombres.ilike(like),
-            Participante.apellidos.ilike(like),
+            Participante.nombre_completo.ilike(like),
             Participante.numero_inscripcion.ilike(like),
             Participante.empleo.ilike(like),
         ))
@@ -72,7 +122,7 @@ def listar_participantes():
 
     total     = query.count()
     registros = (query
-                 .order_by(Participante.apellidos, Participante.nombres)
+                 .order_by(Participante.nombre_completo)
                  .offset((page - 1) * per_page).limit(per_page).all())
 
     return jsonify({
@@ -85,51 +135,78 @@ def listar_participantes():
 
 
 # ════════════════════════════════════════════════════════════
-#  BÚSQUEDA RÁPIDA  (para el selector en acciones judiciales)
+#  BÚSQUEDA RÁPIDA  (para vincular accionante en acciones)
 # ════════════════════════════════════════════════════════════
 @participantes_bp.route("/buscar", methods=["GET"])
 @login_required
 def buscar_participante():
-    q = request.args.get("q", "").strip()
+    q          = request.args.get("q", "").strip()
+    proceso_id = request.args.get("proceso_id", type=int)
+
     if len(q) < 2:
         return jsonify({"error": "Ingrese al menos 2 caracteres"}), 400
 
-    resultados = Participante.query.filter(db.or_(
+    query = Participante.query.filter(db.or_(
         Participante.numero_documento.ilike(f"%{q}%"),
-        Participante.nombres.ilike(f"%{q}%"),
-        Participante.apellidos.ilike(f"%{q}%"),
+        Participante.nombre_completo.ilike(f"%{q}%"),
         Participante.numero_inscripcion.ilike(f"%{q}%"),
-    )).limit(20).all()
+    ))
+    if proceso_id:
+        query = query.filter_by(proceso_id=proceso_id)
+
+    resultados = query.limit(20).all()
     return jsonify([p.to_dict() for p in resultados]), 200
 
 
 # ════════════════════════════════════════════════════════════
-#  CREAR UNO
+#  DETALLE E HISTORIAL
 # ════════════════════════════════════════════════════════════
-@participantes_bp.route("/", methods=["POST"])
+@participantes_bp.route("/<int:participante_id>", methods=["GET"])
 @login_required
-def crear_participante():
-    data = request.get_json(silent=True) or {}
+def detalle_participante(participante_id):
+    p = db.get_or_404(Participante, participante_id)
+    return jsonify(p.to_dict()), 200
 
-    for campo in _CAMPOS_REQUERIDOS:
-        if not data.get(campo):
-            return jsonify({"error": f"Campo requerido: {campo}"}), 400
 
-    existente = _buscar_existente(
-        data["tipo_documento"],
-        data["numero_documento"],
-        data.get("numero_inscripcion"),
-    )
-    if existente:
-        return jsonify({
-            "error":        "Ya existe un registro con esa inscripción y documento",
-            "participante": existente.to_dict(),
-        }), 409
-
-    p = Participante(**{c: data.get(c) or None for c in _CAMPOS_ESCRITURA})
-    db.session.add(p)
+@participantes_bp.route("/<int:participante_id>", methods=["DELETE"])
+@login_required
+def eliminar_participante(participante_id):
+    from app.models.usuario import RolGlobal
+    if current_user.rol_global != RolGlobal.ADMIN:
+        return jsonify({"error": "Solo administradores pueden eliminar aspirantes"}), 403
+    p = db.get_or_404(Participante, participante_id)
+    db.session.delete(p)
     db.session.commit()
-    return jsonify(p.to_dict()), 201
+    return jsonify({"mensaje": "Aspirante eliminado"}), 200
+
+
+@participantes_bp.route("/eliminar-proceso/<int:proceso_id>", methods=["DELETE"])
+@login_required
+def eliminar_todos_proceso(proceso_id):
+    """Elimina TODOS los aspirantes de un proceso (solo admin)."""
+    from app.models.usuario import RolGlobal
+    if current_user.rol_global != RolGlobal.ADMIN:
+        return jsonify({"error": "Solo administradores pueden eliminar aspirantes"}), 403
+    total = Participante.query.filter_by(proceso_id=proceso_id).delete()
+    db.session.commit()
+    return jsonify({"mensaje": f"{total} aspirantes eliminados del proceso"}), 200
+
+
+@participantes_bp.route("/<int:participante_id>/historial", methods=["GET"])
+@login_required
+def historial_participante(participante_id):
+    p        = db.get_or_404(Participante, participante_id)
+    acciones = p.acciones.all()
+    historial = []
+    for a in acciones:
+        item = a.to_dict()
+        item["proceso"] = a.proceso.to_dict() if a.proceso else None
+        historial.append(item)
+    return jsonify({
+        "participante":   p.to_dict(),
+        "total_acciones": len(acciones),
+        "historial":      historial,
+    }), 200
 
 
 # ════════════════════════════════════════════════════════════
@@ -140,7 +217,7 @@ def crear_participante():
 def actualizar_participante(participante_id):
     p    = db.get_or_404(Participante, participante_id)
     data = request.get_json(silent=True) or {}
-    for campo in _CAMPOS_ESCRITURA:
+    for campo in _CAMPOS:
         if campo in data:
             setattr(p, campo, data[campo] or None)
     db.session.commit()
@@ -148,17 +225,22 @@ def actualizar_participante(participante_id):
 
 
 # ════════════════════════════════════════════════════════════
-#  IMPORTACIÓN MASIVA  (JSON array)
+#  IMPORTACIÓN MASIVA JSON  (atada a un proceso)
 # ════════════════════════════════════════════════════════════
 @participantes_bp.route("/importar", methods=["POST"])
 @login_required
 def importar_participantes():
     data = request.get_json(silent=True)
     if not data or not isinstance(data, dict):
-        return jsonify({"error": "Body inválido. Enviar {registros:[...], actualizar_existentes:bool}"}), 400
+        return jsonify({"error": "Body inválido"}), 400
 
+    proceso_id            = data.get("proceso_id")
     registros             = data.get("registros", [])
     actualizar_existentes = bool(data.get("actualizar_existentes", False))
+
+    if not proceso_id:
+        return jsonify({"error": "proceso_id es requerido"}), 400
+    _get_proceso_or_404(proceso_id)
 
     if not isinstance(registros, list) or not registros:
         return jsonify({"error": "El campo 'registros' debe ser una lista no vacía"}), 400
@@ -167,31 +249,34 @@ def importar_participantes():
 
     for i, fila in enumerate(registros):
         try:
-            tipo_doc  = str(fila.get("tipo_documento", "")).strip()
-            num_doc   = str(fila.get("numero_documento", "")).strip()
-            num_insc  = str(fila.get("numero_inscripcion", "")).strip() or None
-            nombres   = str(fila.get("nombres", "")).strip()
-            apellidos = str(fila.get("apellidos", "")).strip()
+            tipo_doc        = str(fila.get("tipo_documento", "")).strip()
+            num_doc         = str(fila.get("numero_documento", "")).strip()
+            num_insc        = str(fila.get("numero_inscripcion", "")).strip() or None
+            nombre_completo = str(fila.get("nombre_completo", "")).strip()
 
             if not tipo_doc or not num_doc:
                 errores.append({"fila": i + 1, "error": "tipo_documento y numero_documento son obligatorios"})
                 continue
-            if not nombres or not apellidos:
-                errores.append({"fila": i + 1, "error": "nombres y apellidos son obligatorios"})
+            if not nombre_completo:
+                errores.append({"fila": i + 1, "error": "nombre_completo es obligatorio"})
                 continue
 
-            existente = _buscar_existente(tipo_doc, num_doc, num_insc)
+            existente = _buscar_existente(proceso_id, tipo_doc, num_doc, num_insc)
 
             if existente:
                 if actualizar_existentes:
-                    for campo in _CAMPOS_ESCRITURA:
+                    for campo in _CAMPOS:
                         val = fila.get(campo)
-                        setattr(existente, campo, str(val).strip() if val is not None and str(val).strip() else getattr(existente, campo))
+                        if val is not None and str(val).strip():
+                            setattr(existente, campo, str(val).strip())
                     actualizados += 1
                 else:
                     omitidos += 1
             else:
-                kwargs = {c: str(fila[c]).strip() if fila.get(c) else None for c in _CAMPOS_ESCRITURA}
+                kwargs = {"proceso_id": proceso_id}
+                for campo in _CAMPOS:
+                    val = fila.get(campo)
+                    kwargs[campo] = str(val).strip() if val else None
                 db.session.add(Participante(**kwargs))
                 creados += 1
 
@@ -200,10 +285,9 @@ def importar_participantes():
             errores.append({"fila": i + 1, "error": str(e)})
 
     db.session.commit()
-
     partes = [f"{creados} creados", f"{actualizados} actualizados"]
     if omitidos:
-        partes.append(f"{omitidos} omitidos (ya existen)")
+        partes.append(f"{omitidos} omitidos")
     if errores:
         partes.append(f"{len(errores)} errores")
 
@@ -217,7 +301,7 @@ def importar_participantes():
 
 
 # ════════════════════════════════════════════════════════════
-#  IMPORTAR DESDE EXCEL
+#  IMPORTAR DESDE EXCEL  (atada a un proceso)
 # ════════════════════════════════════════════════════════════
 @participantes_bp.route("/importar-excel", methods=["POST"])
 @login_required
@@ -225,8 +309,14 @@ def importar_excel():
     if "archivo" not in request.files:
         return jsonify({"error": "No se envió ningún archivo"}), 400
 
-    archivo               = request.files["archivo"]
+    proceso_id            = request.form.get("proceso_id", type=int)
     actualizar_existentes = request.form.get("actualizar_existentes", "false").lower() == "true"
+
+    if not proceso_id:
+        return jsonify({"error": "proceso_id es requerido"}), 400
+    _get_proceso_or_404(proceso_id)
+
+    archivo = request.files["archivo"]
 
     try:
         from openpyxl import load_workbook
@@ -235,98 +325,124 @@ def importar_excel():
 
         _COLS_EXCEL = [
             "numero_inscripcion", "tipo_documento", "numero_documento",
-            "nombres", "apellidos", "empleo", "nivel", "modalidad",
+            "nombre_completo", "empleo", "nivel", "modalidad",
             "genero", "estado_proceso", "email", "telefono", "direccion",
         ]
-
-        # Leer encabezados de la primera fila para mapeo flexible
-        raw_headers = [
-            str(c.value).strip().lower()
-                        .replace("nº ", "numero_")
-                        .replace("n° ", "numero_")
-                        .replace("*", "").strip()
-                        .replace(" ", "_")
-            if c.value else ""
-            for c in next(ws.iter_rows(min_row=1, max_row=1))
-        ]
-        # Mapeo manual de encabezados del template a nombres internos
+        # Mapeo normalizado (sin tildes) → campo interno
         _MAP = {
-            "inscripcion":     "numero_inscripcion",
-            "tipo_doc":        "tipo_documento",
-            "numero_inscripcion": "numero_inscripcion",
-            "tipo_documento":  "tipo_documento",
-            "numero_documento": "numero_documento",
-            "nombres":         "nombres",
-            "apellidos":       "apellidos",
-            "empleo":          "empleo",
-            "nivel":           "nivel",
-            "modalidad":       "modalidad",
-            "genero":          "genero",
-            "género":          "genero",
+            "numero_inscripcion":   "numero_inscripcion",
+            "inscripcion":          "numero_inscripcion",
+            "n_inscripcion":        "numero_inscripcion",
+            "tipo_doc":             "tipo_documento",
+            "tipo_documento":       "tipo_documento",
+            "numero_documento":     "numero_documento",
+            "n_documento":          "numero_documento",
+            "nombre_completo":      "nombre_completo",
+            "nombre":               "nombre_completo",
+            "empleo":               "empleo",
+            "nivel":                "nivel",
+            "modalidad":            "modalidad",
+            "genero":               "genero",
             "estado_en_el_proceso": "estado_proceso",
-            "estado_proceso":  "estado_proceso",
-            "email":           "email",
-            "telefono":        "telefono",
-            "teléfono":        "telefono",
-            "direccion":       "direccion",
-            "dirección":       "direccion",
+            "estado_proceso":       "estado_proceso",
+            "email":                "email",
+            "telefono":             "telefono",
+            "direccion":            "direccion",
         }
+
+        def _procesar_header(val):
+            if not val:
+                return ""
+            # Quitar tildes antes de mapear
+            s = _quitar_tildes(str(val)).strip().lower()
+            s = s.replace("nº ", "numero_").replace("n° ", "numero_").replace("n. ", "numero_")
+            s = s.replace("*", "").strip().replace(" ", "_")
+            return s
+
+        raw_headers = [_procesar_header(c.value)
+                       for c in next(ws.iter_rows(min_row=1, max_row=1))]
         headers = [_MAP.get(h, h) for h in raw_headers]
 
         registros = []
         for fila in ws.iter_rows(min_row=2, values_only=True):
             if not any(fila):
                 continue
-            registro = {}
+            reg = {}
             for idx, campo in enumerate(headers):
                 if campo in _COLS_EXCEL and idx < len(fila):
                     val = fila[idx]
-                    registro[campo] = str(val).strip() if val is not None else None
-            if registro.get("numero_documento") or registro.get("nombres"):
-                registros.append(registro)
+                    if val is not None:
+                        reg[campo] = str(int(val)) if isinstance(val, float) and val == int(val) \
+                                     else str(val).strip()
+                    else:
+                        reg[campo] = None
+            if reg.get("numero_documento") or reg.get("nombre_completo"):
+                registros.append(reg)
 
     except Exception as e:
-        return jsonify({"error": f"Error leyendo el archivo Excel: {e}"}), 400
+        return jsonify({"error": f"Error leyendo Excel: {e}"}), 400
 
     creados = 0; actualizados = 0; omitidos = 0; errores = []
 
     for i, fila in enumerate(registros):
         try:
-            tipo_doc  = str(fila.get("tipo_documento") or "").strip()
-            num_doc   = str(fila.get("numero_documento") or "").strip()
-            num_insc  = str(fila.get("numero_inscripcion") or "").strip() or None
-            nombres   = str(fila.get("nombres") or "").strip()
-            apellidos = str(fila.get("apellidos") or "").strip()
+            # Normalizar tipo de documento
+            tipo_doc_raw    = str(fila.get("tipo_documento") or "").strip()
+            tipo_doc        = _normalizar_tipo_doc(tipo_doc_raw)
+            num_doc         = str(fila.get("numero_documento") or "").strip().split(".")[0]  # quita decimal si es int
+            num_insc_raw    = fila.get("numero_inscripcion")
+            num_insc        = str(int(float(num_insc_raw))) if num_insc_raw else None
+            nombre_completo = str(fila.get("nombre_completo") or "").strip()
 
             if not tipo_doc or not num_doc:
                 errores.append({"fila": i + 2, "error": "tipo_documento y numero_documento son obligatorios"})
                 continue
-            if not nombres or not apellidos:
-                errores.append({"fila": i + 2, "error": "nombres y apellidos son obligatorios"})
+            if not nombre_completo:
+                errores.append({"fila": i + 2, "error": "nombre_completo es obligatorio"})
                 continue
 
-            existente = _buscar_existente(tipo_doc, num_doc, num_insc)
+            existente = _buscar_existente(proceso_id, tipo_doc, num_doc, num_insc)
 
             if existente:
                 if actualizar_existentes:
+                    existente.tipo_documento = tipo_doc
                     for campo in _COLS_EXCEL:
+                        if campo in ("tipo_documento", "numero_documento", "numero_inscripcion"):
+                            continue
                         val = fila.get(campo)
                         if val:
-                            setattr(existente, campo, val)
+                            setattr(existente, campo, str(val).strip())
                     actualizados += 1
                 else:
                     omitidos += 1
             else:
-                kwargs = {c: fila.get(c) or None for c in _COLS_EXCEL}
+                kwargs = {
+                    "proceso_id":       proceso_id,
+                    "tipo_documento":   tipo_doc,
+                    "numero_documento": num_doc,
+                    "numero_inscripcion": num_insc,
+                    "nombre_completo":  nombre_completo,
+                    "empleo":    str(fila.get("empleo")  or "").strip() or None,
+                    "nivel":     str(fila.get("nivel")   or "").strip() or None,
+                    "modalidad": str(fila.get("modalidad") or "").strip() or None,
+                    "genero":    str(fila.get("genero")  or "").strip() or None,
+                    "estado_proceso": str(fila.get("estado_proceso") or "").strip() or None,
+                    "email":     str(fila.get("email")   or "").strip() or None,
+                    "telefono":  str(fila.get("telefono") or "").strip() or None,
+                    "direccion": str(fila.get("direccion") or "").strip() or None,
+                }
                 db.session.add(Participante(**kwargs))
                 creados += 1
+
+            # Commit en lotes para mejorar rendimiento
+            if (creados + actualizados) % 500 == 0:
+                db.session.flush()
 
         except Exception as e:
             db.session.rollback()
             errores.append({"fila": i + 2, "error": str(e)})
 
     db.session.commit()
-
     partes = [f"{creados} creados", f"{actualizados} actualizados"]
     if omitidos:
         partes.append(f"{omitidos} omitidos")
@@ -354,14 +470,13 @@ def descargar_plantilla():
 
         wb = Workbook()
         ws = wb.active
-        ws.title = "Empleados"
+        ws.title = "Aspirantes"
 
         encabezados = [
             ("numero_inscripcion", "Nº Inscripción"),
             ("tipo_documento",     "Tipo Doc *"),
             ("numero_documento",   "Nº Documento *"),
-            ("nombres",            "Nombres *"),
-            ("apellidos",          "Apellidos *"),
+            ("nombre_completo",    "Nombre Completo *"),
             ("empleo",             "Empleo"),
             ("nivel",              "Nivel"),
             ("modalidad",          "Modalidad"),
@@ -385,28 +500,15 @@ def descargar_plantilla():
 
         # Fila de ejemplo
         ejemplo = [
-            "INS-001", "CC", "12345678", "Juan", "Pérez",
+            "INS-001", "CC", "12345678", "Juan Pérez García",
             "Técnico Operativo", "Técnico", "Concurso de Méritos",
-            "Masculino", "Inscrito", "juan@ejemplo.com", "3001234567", "Bogotá",
+            "Masculino", "Inscrito", "juan.perez@ejemplo.com", "3001234567", "Bogotá",
         ]
         for col, val in enumerate(ejemplo, start=1):
             celda = ws.cell(row=2, column=col, value=val)
             celda.font = Font(color="7a8fa6", italic=True, name="Calibri")
 
-        # Fila de nota sobre múltiples inscripciones
-        ws.cell(row=3, column=1, value="INS-002").font = Font(color="7a8fa6", italic=True, name="Calibri")
-        ws.cell(row=3, column=2, value="CC").font = nota_font
-        ws.cell(row=3, column=3, value="12345678").font = nota_font  # mismo documento
-        ws.cell(row=3, column=4, value="Juan").font = nota_font
-        ws.cell(row=3, column=5, value="Pérez").font = nota_font
-        ws.cell(row=3, column=6, value="Profesional Universitario").font = nota_font
-        ws.cell(row=3, column=7, value="Profesional").font = nota_font
-        ws.cell(row=3, column=8, value="Encargo").font = nota_font
-        ws.cell(row=3, column=9, value="Masculino").font = nota_font
-        ws.cell(row=3, column=10, value="Inscrito").font = nota_font
-
         ws.freeze_panes = "A2"
-
         buf = io.BytesIO()
         wb.save(buf)
         buf.seek(0)
@@ -415,50 +517,32 @@ def descargar_plantilla():
             buf,
             mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             as_attachment=True,
-            download_name="plantilla_empleados.xlsx",
+            download_name="plantilla_aspirantes.xlsx",
         )
     except ImportError:
         return jsonify({"error": "openpyxl no instalado"}), 500
 
 
 # ════════════════════════════════════════════════════════════
-#  DETALLE e HISTORIAL
-# ════════════════════════════════════════════════════════════
-@participantes_bp.route("/<int:participante_id>", methods=["GET"])
-@login_required
-def detalle_participante(participante_id):
-    p = db.get_or_404(Participante, participante_id)
-    return jsonify(p.to_dict()), 200
-
-
-@participantes_bp.route("/<int:participante_id>/historial", methods=["GET"])
-@login_required
-def historial_participante(participante_id):
-    p        = db.get_or_404(Participante, participante_id)
-    acciones = p.acciones.all()
-    historial = []
-    for a in acciones:
-        item          = a.to_dict()
-        item["proceso"] = a.proceso.to_dict() if a.proceso else None
-        historial.append(item)
-    return jsonify({
-        "participante":   p.to_dict(),
-        "total_acciones": len(acciones),
-        "historial":      historial,
-    }), 200
-
-
-# ════════════════════════════════════════════════════════════
-#  FILTROS ÚNICOS  (para poblar los selects del frontend)
+#  FILTROS ÚNICOS (para poblar selects)
 # ════════════════════════════════════════════════════════════
 @participantes_bp.route("/filtros", methods=["GET"])
 @login_required
 def filtros_disponibles():
-    niveles     = db.session.query(Participante.nivel).filter(Participante.nivel.isnot(None)).distinct().all()
-    modalidades = db.session.query(Participante.modalidad).filter(Participante.modalidad.isnot(None)).distinct().all()
-    estados     = db.session.query(Participante.estado_proceso).filter(Participante.estado_proceso.isnot(None)).distinct().all()
+    proceso_id = request.args.get("proceso_id", type=int)
+    query_base = Participante.query
+    if proceso_id:
+        query_base = query_base.filter_by(proceso_id=proceso_id)
+
+    niveles    = query_base.with_entities(Participante.nivel).filter(
+                     Participante.nivel.isnot(None)).distinct().all()
+    modalidades = query_base.with_entities(Participante.modalidad).filter(
+                     Participante.modalidad.isnot(None)).distinct().all()
+    estados    = query_base.with_entities(Participante.estado_proceso).filter(
+                     Participante.estado_proceso.isnot(None)).distinct().all()
+
     return jsonify({
-        "niveles":     sorted([r[0] for r in niveles if r[0]]),
+        "niveles":     sorted([r[0] for r in niveles    if r[0]]),
         "modalidades": sorted([r[0] for r in modalidades if r[0]]),
-        "estados":     sorted([r[0] for r in estados if r[0]]),
+        "estados":     sorted([r[0] for r in estados    if r[0]]),
     }), 200

@@ -1,0 +1,21 @@
+[Unit]
+Description=GES-JUD — Sistema de Gestión de Acciones Judiciales
+After=network.target
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/gesjud
+Environment="PATH=/opt/gesjud/venv/bin"
+Environment="FLASK_ENV=production"
+ExecStart=/opt/gesjud/venv/bin/python -c "\
+from waitress import serve; \
+from app import create_app; \
+serve(create_app('production'), host='127.0.0.1', port=5000, threads=4)"
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

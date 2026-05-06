@@ -19,7 +19,10 @@ def create_app(env="default"):
     migrate.init_app(app, db)
     login_manager.init_app(app)
 
-    from app.models import usuario  # noqa: F401 — registra modelos antes de migrate
+    from app.models import usuario          # noqa: F401
+    from app.models import responsable     # noqa: F401
+    from app.models import archivo_accion  # noqa: F401
+    from app.models import nota_accion     # noqa: F401
 
     # ── Autenticar desde JWT en cada request a /api/ ─────────
     @app.before_request
@@ -55,6 +58,7 @@ def create_app(env="default"):
     from app.blueprints.insumos import insumos_bp
     from app.blueprints.respuestas import respuestas_bp
     from app.blueprints.participantes import participantes_bp
+    from app.blueprints.responsables import responsables_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(procesos_bp, url_prefix="/api/procesos")
@@ -63,6 +67,7 @@ def create_app(env="default"):
     app.register_blueprint(insumos_bp, url_prefix="/api/insumos")
     app.register_blueprint(respuestas_bp, url_prefix="/api/respuestas")
     app.register_blueprint(participantes_bp, url_prefix="/api/participantes")
+    app.register_blueprint(responsables_bp, url_prefix="/api/responsables")
 
     @app.route("/")
     @app.route("/<path:path>")
@@ -97,5 +102,21 @@ def create_app(env="default"):
         db.session.commit()
         print("Usuario admin creado. Username: admin | Password: Admin1234!")
         print("IMPORTANTE: Cambie la contraseña después del primer inicio de sesión.")
+
+    @app.cli.command("seed-responsables")
+    def seed_responsables():
+        """Carga responsables de ejemplo (abogados y equipo técnico)."""
+        from app.models.responsable import Responsable
+        ejemplos = [
+            ("Dr. Nombre Abogado 1",   "Abogado Especialista",   "ABOGADO"),
+            ("Dr. Nombre Abogado 2",   "Abogado de Apoyo",       "ABOGADO"),
+            ("Analista Técnico 1",     "Técnico VRM",            "EQUIPO_TECNICO"),
+            ("Analista Técnico 2",     "Gestión Humana",         "EQUIPO_TECNICO"),
+        ]
+        for nombre, cargo, tipo in ejemplos:
+            if not Responsable.query.filter_by(nombre=nombre).first():
+                db.session.add(Responsable(nombre=nombre, cargo=cargo, tipo=tipo))
+        db.session.commit()
+        print(f"Responsables de ejemplo cargados ({len(ejemplos)} registros).")
 
     return app
