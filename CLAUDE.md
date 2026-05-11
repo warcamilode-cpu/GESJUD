@@ -447,14 +447,209 @@ def _calcular_semaforo(dias: int) -> str:
 
 ---
 
-## 13. DESPLIEGUE EN VPS
+## 13. DESPLIEGUE EN VPS (Google Cloud — configuración real)
 
-Ver archivo `deploy/README_VPS.md` (generado junto con los scripts de despliegue).
+### Infraestructura actual de producción
+- **Proveedor:** Google Cloud Platform
+- **IP:** 136.119.117.186 (efímera — puede cambiar al reiniciar)
+- **Usuario SSH:** `warcamilode`
+- **Ruta del proyecto:** `~/gesjud/` (NO `/opt/` — sin permisos)
+- **Puerto externo:** `8080` (Nginx) → `127.0.0.1:5000` (Waitress interno)
+- **Puerto 80:** ocupado por `gesdoc` (uvicorn)
+- **Puerto 8001:** ocupado por `gesdoc` backend (uvicorn)
 
-Stack de producción recomendado:
-- **OS**: Ubuntu 22.04 LTS
-- **WSGI**: Waitress (ya incluido en requirements)
-- **Proxy inverso**: Nginx
-- **Proceso**: systemd service
-- **DB**: SQLite (suficiente para < 50 usuarios) o migrar a PostgreSQL
-- **SSL**: Certbot (Let's Encrypt)
+### Script de arranque (`~/gesjud/start.sh`)
+```bash
+#!/bin/bash
+cd /home/warcamilode/gesjud
+source venv/bin/activate
+
+# CRÍTICO: cargar .env como variables de entorno
+# Flask NO llama a load_dotenv() automáticamente
+set -a
+source .env
+set +a
+
+exec python -c "from waitress import serve; from app import create_app; serve(create_app('production'), host='127.0.0.1', port=5000, threads=4)"
+```
+
+### Variables de entorno (`.env`)
+```bash
+SECRET_KEY=<hex aleatorio generado con secrets.token_hex(32)>
+DATABASE_URL=sqlite:////home/warcamilode/gesjud/data/gesjud.db
+REPOSITORIO_BASE=/home/warcamilode/gesjud/repositorio
+FLASK_ENV=production
+```
+> ⚠️ SQLite con ruta absoluta usa **4 barras**: `sqlite:////ruta/absoluta`
+
+### Servicio systemd (`/etc/systemd/system/gesjud.service`)
+```ini
+[Unit]
+Description=GES-JUD Sistema de Acciones Judiciales
+After=network.target
+
+[Service]
+User=warcamilode
+WorkingDirectory=/home/warcamilode/gesjud
+ExecStart=/home/warcamilode/gesjud/start.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+### Nginx (`/etc/nginx/sites-available/gesjud`) — puerto 8080
+```nginx
+server {
+    listen 8080;
+    server_name _;
+    client_max_body_size 50M;
+
+    location /static/ {
+        alias /home/warcamilode/gesjud/app/static/;
+        expires 7d;
+    }
+
+    location / {
+        proxy_pass         http://127.0.0.1:5000;
+        proxy_set_header   Host $host;
+        proxy_set_header   X-Real-IP $remote_addr;
+        proxy_read_timeout 120s;
+    }
+}
+```
+
+### Abrir puertos en Google Cloud
+Desde **console.cloud.google.com → VPC Network → Firewall → Create Rule**:
+- Source: `0.0.0.0/0` | Protocol: TCP | Port: `8080`
+
+```bash
+# iptables también (necesario además del GCP firewall)
+sudo iptables -I INPUT -p tcp --dport 8080 -j ACCEPT
+```
+
+### Credenciales de producción
+- **URL:** `http://136.119.117.186:8080`
+- **Admin inicial:** `admin` / `Admin1234!` ← cambiar inmediatamente
+
+### Comandos de mantenimiento en el VPS
+```bash
+# Ver logs en tiempo real
+sudo journalctl -u gesjud -f
+
+# Reiniciar servicio
+sudo systemctl restart gesjud
+
+# Actualizar desde GitHub
+cd ~/gesjud && git pull origin main && sudo systemctl restart gesjud
+
+# Backup de la DB
+cp ~/gesjud/data/gesjud.db ~/gesjud/data/backup_$(date +%Y%m%d_%H%M).db
+
+# Cambiar contraseña del admin desde Python
+cd ~/gesjud && source venv/bin/activate
+set -a && source .env && set +a
+python -c "
+from app import create_app, db
+from app.models.usuario import Usuario
+app = create_app('production')
+with app.app_context():
+    u = Usuario.query.filter_by(username='admin').first()
+    u.set_password('NuevaContraseña123!')
+    db.session.commit()
+    print('OK')
+"
+```
+
+### Problemas frecuentes en el VPS
+
+| Error | Causa | Solución |
+|-------|-------|----------|
+| `SQLALCHEMY_DATABASE_URI must be set` | `.env` no cargado | Usar `set -a; source .env; set +a` en `start.sh` |
+| `Permission denied` en `/opt` | Usuario sin sudo en esa ruta | Trabajar desde `~/gesjud/` |
+| `externally-managed-environment` | PEP 668 en Ubuntu reciente | `sudo apt install python3-venv python3-full` |
+| `status=203/EXEC` en systemd | Script no existe o sin permisos | `chmod +x start.sh` |
+| Puerto ya en uso | gesdoc ocupa 8001 | Usar 8080 |
+
+---
+
+## 14. BUGS ENCONTRADOS Y SOLUCIONES (historial)
+
+### Bug: Modal "Nueva Acción" no abría
+**Causa:** `nuevaAccion()` referenciaba `na-participante-display` y `na-participante-id` que fueron eliminados del HTML al implementar múltiples accionantes. El `TypeError` silencioso cancelaba la función antes de abrir el modal.
+**Fix:** Eliminar esas dos líneas del JS en `nuevaAccion()`.
+
+### Bug: DELETE acción fallaba con `IntegrityError`
+**Causa:** `seguimiento.accion_id` tiene `NOT NULL` constraint. Al borrar la acción, SQLAlchemy intentaba poner `NULL` en ese campo antes de borrar el registro.
+**Fix:** Eliminar en cascada manualmente antes de `db.session.delete(accion)`:
+```python
+Seguimiento.query.filter_by(accion_id=id).delete()
+InsumoTecnico.query.filter_by(accion_id=id).delete()
+Respuesta.query.filter_by(accion_id=id).delete()
+accion.accionantes = []  # limpiar junction table
+db.session.flush()
+db.session.delete(accion)
+```
+
+### Bug: Semáforo solo tenía 3 estados
+**Causa:** Diseño inicial. **Fix:** Agregar `AZUL` (2-5 días) entre VERDE y AMARILLO.
+
+### Bug: Responsables no aparecían en dropdowns
+**Causa:** Responsables creados antes de agregar el campo `tipo` tenían `tipo=""`. El filtro `r.tipo === 'ABOGADO'` fallaba con cadena vacía.
+**Fix:** Filtro permisivo: `!r.tipo || tiposAceptados.includes(r.tipo)`.
+
+### Bug: Notas/archivos endpoint daba 404 aparente
+**Causa:** `db.get_or_404(AccionJudicial, id)` retorna 404 si la acción no existe — no era problema del routing sino que la acción había sido eliminada. El routing sí funcionaba correctamente.
+**Aprendizaje:** Verificar que el objeto exista en DB antes de asumir que el endpoint está mal.
+
+### Bug: Flask dev server recargaba continuamente en Windows
+**Causa:** El watchdog detectaba cambios en archivos de librerías del sistema (`flask/app.py`, `sqlalchemy/...`).
+**Fix:** Usar Waitress en vez del dev server: `serve(create_app(), host='0.0.0.0', port=5000)`.
+
+---
+
+## 15. MIGRACIONES MANUALES APLICADAS (SQLite)
+
+Las siguientes columnas/tablas se agregaron con `ALTER TABLE` después de la creación inicial:
+
+```sql
+-- Columnas en acciones_judiciales
+ALTER TABLE acciones_judiciales ADD COLUMN reclamacion_previa BOOLEAN NOT NULL DEFAULT 0;
+ALTER TABLE acciones_judiciales ADD COLUMN cambio_estado BOOLEAN NOT NULL DEFAULT 0;
+
+-- Columna en archivos_accion
+ALTER TABLE archivos_accion ADD COLUMN seccion VARCHAR(20) DEFAULT 'INSUMOS';
+
+-- Tablas nuevas
+CREATE TABLE accion_participantes (
+    accion_id INTEGER NOT NULL REFERENCES acciones_judiciales(id),
+    participante_id INTEGER NOT NULL REFERENCES participantes(id),
+    PRIMARY KEY (accion_id, participante_id)
+);
+
+CREATE TABLE archivos_accion (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    accion_id INTEGER NOT NULL REFERENCES acciones_judiciales(id),
+    seccion VARCHAR(20) DEFAULT 'INSUMOS',
+    tipo VARCHAR(50) NOT NULL,
+    instancia VARCHAR(20) DEFAULT 'PRIMERA',
+    nombre_original VARCHAR(300) NOT NULL,
+    ruta VARCHAR(500) NOT NULL,
+    uploaded_by_id INTEGER REFERENCES usuarios(id),
+    created_at DATETIME
+);
+
+CREATE TABLE notas_accion (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    accion_id INTEGER NOT NULL REFERENCES acciones_judiciales(id),
+    seccion VARCHAR(20) NOT NULL,
+    instancia VARCHAR(20) NOT NULL,
+    contenido TEXT,
+    updated_by_id INTEGER REFERENCES usuarios(id),
+    updated_at DATETIME,
+    UNIQUE(accion_id, seccion, instancia)
+);
+```
+
+> ⚠️ Si se restaura la DB desde cero con `flask init-db`, SQLAlchemy crea todas las tablas automáticamente. Las migraciones manuales solo son necesarias cuando se actualiza una DB existente.
