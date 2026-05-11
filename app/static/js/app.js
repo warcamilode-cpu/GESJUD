@@ -157,7 +157,7 @@ const Utils = {
   },
   semaforo_html(s) {
     if (!s) return '<span class="text-muted">—</span>';
-    const labels = { VERDE:'🟢 Verde', AZUL:'🔵 Azul', AMARILLO:'🟡 Amarillo', ROJO:'🔴 Rojo' };
+    const labels = { VERDE:'🟢 Verde', AZUL:'🔵 Azul', AMARILLO:'🟡 Amarillo', ROJO:'🔴 Rojo', GRIS:'⚪ Cerrado' };
     return `<span class="semaforo ${s}">${labels[s]||s}</span>`;
   },
   etapa_html(e) {
@@ -300,11 +300,22 @@ const Views = {
       return;
     }
     el.innerHTML = `<div class="section-header"><h2>Dashboard</h2><span class="subtitle" id="dash-proceso-name">—</span></div>
+      <!-- Leyenda semáforo -->
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;font-size:11px;color:var(--text-3)">
+        <span style="font-weight:600;color:var(--text-2)">Convención semáforo:</span>
+        <span class="semaforo VERDE"    style="padding:2px 10px">🟢 &gt; 5 días hábiles</span>
+        <span class="semaforo AZUL"     style="padding:2px 10px">🔵 2–5 días hábiles</span>
+        <span class="semaforo AMARILLO" style="padding:2px 10px">🟡 &lt; 2 días</span>
+        <span class="semaforo ROJO"     style="padding:2px 10px">🔴 Vencido</span>
+        <span class="semaforo GRIS"     style="padding:2px 10px">⚪ Cerrado</span>
+      </div>
       <div class="stats-grid" id="dash-stats">
         <div class="stat-card gold"><div class="stat-icon">⚖</div><div class="stat-num" id="s-total">…</div><div class="stat-label">Total acciones</div></div>
-        <div class="stat-card verde"><div class="stat-icon">●</div><div class="stat-num" id="s-verde">…</div><div class="stat-label">Semáforo verde</div></div>
-        <div class="stat-card amarillo"><div class="stat-icon">●</div><div class="stat-num" id="s-amarillo">…</div><div class="stat-label">Semáforo amarillo</div></div>
-        <div class="stat-card rojo"><div class="stat-icon">●</div><div class="stat-num" id="s-rojo">…</div><div class="stat-label">Semáforo rojo</div></div>
+        <div class="stat-card verde"><div class="stat-icon">🟢</div><div class="stat-num" id="s-verde">…</div><div class="stat-label">Verde &gt; 5 días</div></div>
+        <div class="stat-card azul"><div class="stat-icon">🔵</div><div class="stat-num" id="s-azul">…</div><div class="stat-label">Azul 2–5 días</div></div>
+        <div class="stat-card amarillo"><div class="stat-icon">🟡</div><div class="stat-num" id="s-amarillo">…</div><div class="stat-label">Amarillo &lt; 2 días</div></div>
+        <div class="stat-card rojo"><div class="stat-icon">🔴</div><div class="stat-num" id="s-rojo">…</div><div class="stat-label">Rojo vencido</div></div>
+        <div class="stat-card gris"><div class="stat-icon">⚪</div><div class="stat-num" id="s-gris">…</div><div class="stat-label">Cerradas</div></div>
       </div>
       <div class="card mt-16">
         <div class="card-header"><h3>Acciones urgentes</h3><span class="text-muted text-small">Ordenadas por proximidad al vencimiento</span></div>
@@ -324,10 +335,12 @@ const Views = {
         API.acciones(pid, '?semaforo=ROJO'),
       ]);
 
-      Utils.el('s-total').textContent   = stats.total_acciones;
-      Utils.el('s-verde').textContent   = stats.por_semaforo?.VERDE    || 0;
-      Utils.el('s-amarillo').textContent= stats.por_semaforo?.AMARILLO || 0;
-      Utils.el('s-rojo').textContent    = stats.por_semaforo?.ROJO     || 0;
+      Utils.el('s-total').textContent    = stats.total_acciones;
+      Utils.el('s-verde').textContent    = stats.por_semaforo?.VERDE    || 0;
+      Utils.el('s-azul').textContent     = stats.por_semaforo?.AZUL     || 0;
+      Utils.el('s-amarillo').textContent = stats.por_semaforo?.AMARILLO || 0;
+      Utils.el('s-rojo').textContent     = stats.por_semaforo?.ROJO     || 0;
+      Utils.el('s-gris').textContent     = stats.por_semaforo?.GRIS     || 0;
 
       const tbody = Utils.el('dash-table');
       if (!urgentes.length) {
@@ -376,7 +389,14 @@ const Views = {
         <span class="semaforo ROJO"     style="padding:2px 10px">🔴 Vencido</span>
       </div>
       <div class="filters-bar">
-        <input id="f-buscar" class="filter-input wide" placeholder="Buscar por radicado, tema, accionante…" oninput="Views._filtrarAcciones()">
+        <input id="f-buscar" class="filter-input wide" placeholder="Buscar por radicado, tema, accionante, inscripción…" oninput="Views._filtrarAcciones()">
+        <select id="f-tipo-accion" class="filter-input" onchange="Views._filtrarAcciones()">
+          <option value="">Todos los tipos</option>
+          <option value="TUTELA">Tutela</option>
+          <option value="DERECHO_PETICION">Derecho de Petición</option>
+          <option value="PQRS">PQRS</option>
+          <option value="OTROS">Otros</option>
+        </select>
         <select id="f-etapa" class="filter-input" onchange="Views._filtrarAcciones()">
           <option value="">Todas las etapas</option>
           <option value="REGISTRADO">Registrado</option>
@@ -394,16 +414,17 @@ const Views = {
         </select>
         <select id="f-semaforo" class="filter-input" onchange="Views._filtrarAcciones()">
           <option value="">Todos los semáforos</option>
-          <option>VERDE</option><option>AZUL</option><option>AMARILLO</option><option>ROJO</option>
+          <option>VERDE</option><option>AZUL</option><option>AMARILLO</option><option>ROJO</option><option>GRIS</option>
         </select>
       </div>
       <div class="card">
         <div class="table-wrapper"><table>
           <thead><tr>
-            <th>Código</th><th>Tipo</th><th>Radicado</th><th>Accionante</th>
+            <th>Código</th><th>Tipo</th><th>Radicado</th>
+            <th>Accionante(s)</th><th>Inscripción</th><th>Cédula</th>
             <th>Abogado</th><th>Vence</th><th>Días</th><th>Semáforo</th><th>Etapa</th>
           </tr></thead>
-          <tbody id="acciones-tbody"><tr class="loading-row"><td colspan="9"><div class="spinner"></div></td></tr></tbody>
+          <tbody id="acciones-tbody"><tr class="loading-row"><td colspan="12"><div class="spinner"></div></td></tr></tbody>
         </table></div>
       </div>`;
 
@@ -421,36 +442,52 @@ const Views = {
   },
 
   _filtrarAcciones() {
-    const buscar   = (Utils.el('f-buscar')?.value || '').toLowerCase();
-    const etapa    = Utils.el('f-etapa')?.value || '';
-    const semaforo = Utils.el('f-semaforo')?.value || '';
-    const data     = State._accionesCache || [];
+    const buscar     = (Utils.el('f-buscar')?.value || '').toLowerCase();
+    const tipoAcc    = Utils.el('f-tipo-accion')?.value || '';
+    const etapa      = Utils.el('f-etapa')?.value || '';
+    const semaforo   = Utils.el('f-semaforo')?.value || '';
+    const data       = State._accionesCache || [];
 
     const filtradas = data.filter(a => {
+      // Texto: busca en accionantes múltiples e inscripción
+      const accs = a.accionantes || [];
+      const accsNombre = accs.map(p => p.nombre_completo||'').join(' ').toLowerCase();
+      const accsInsc   = accs.map(p => p.numero_inscripcion||'').join(' ').toLowerCase();
+      const accsDoc    = accs.map(p => `${p.tipo_documento||''} ${p.numero_documento||''}`).join(' ').toLowerCase();
       const matchTxt = !buscar ||
         (a.radicado||'').toLowerCase().includes(buscar) ||
         (a.tema||'').toLowerCase().includes(buscar) ||
         (a.codigo||'').toLowerCase().includes(buscar) ||
+        accsNombre.includes(buscar) || accsInsc.includes(buscar) || accsDoc.includes(buscar) ||
         (a.participante?.nombre_completo||'').toLowerCase().includes(buscar);
-      const matchEtapa    = !etapa    || a.etapa    === etapa;
-      const matchSemaforo = !semaforo || a.semaforo === semaforo;
-      return matchTxt && matchEtapa && matchSemaforo;
+      const matchTipo     = !tipoAcc   || a.tipo_accion === tipoAcc;
+      const matchEtapa    = !etapa     || a.etapa       === etapa;
+      const matchSemaforo = !semaforo  || a.semaforo    === semaforo;
+      return matchTxt && matchTipo && matchEtapa && matchSemaforo;
     });
 
     const tbody = Utils.el('acciones-tbody');
     if (!tbody) return;
 
     if (!filtradas.length) {
-      tbody.innerHTML = `<tr class="empty-row"><td colspan="9">Sin resultados</td></tr>`;
+      tbody.innerHTML = `<tr class="empty-row"><td colspan="12">Sin resultados</td></tr>`;
       return;
     }
     const esAdmin = ['ADMIN'].includes(State.user?.rol_global);
-    tbody.innerHTML = filtradas.map(a => `
+    tbody.innerHTML = filtradas.map(a => {
+      // Accionantes: mostrar lista o participante legacy
+      const accs = a.accionantes && a.accionantes.length ? a.accionantes : (a.participante ? [a.participante] : []);
+      const nombresAcc = accs.length ? accs.map(p => p.nombre_completo).join('<br>') : '—';
+      const inscAcc    = accs.length ? accs.map(p => p.numero_inscripcion || '—').join('<br>') : '—';
+      const docAcc     = accs.length ? accs.map(p => `${p.tipo_documento||''} ${p.numero_documento||''}`).join('<br>') : '—';
+      return `
       <tr onclick="Router.go('detalle-accion',{id:${a.id}})">
         <td class="mono bold">${a.codigo}</td>
         <td>${Utils.tipo_accion(a.tipo_accion)}</td>
         <td class="mono">${a.radicado||'—'}</td>
-        <td>${a.participante ? a.participante.nombre_completo : '—'}</td>
+        <td class="bold">${nombresAcc}</td>
+        <td class="mono">${inscAcc}</td>
+        <td class="mono">${docAcc}</td>
         <td>${a.abogado_responsable ? a.abogado_responsable.nombre : '—'}</td>
         <td>${Utils.fmt_fecha(a.fecha_vencimiento)}</td>
         <td>${Utils.dias_label(a.dias_restantes)}</td>
@@ -459,7 +496,8 @@ const Views = {
         <td onclick="event.stopPropagation()">
           ${esAdmin ? `<button class="btn btn-sm btn-danger" onclick="Actions.eliminarAccion(${a.id})">🗑</button>` : ''}
         </td>
-      </tr>`).join('');
+      </tr>`;
+    }).join('');
   },
 
   /* ── DETALLE ACCIÓN ────────────────────────────────── */
@@ -2011,9 +2049,25 @@ const Modals = {
 
     // Tipos según sección
     const tiposSec = {
-      DEMANDA:    [{v:'auto',t:'Auto admisorio'},{v:'tutela',t:'Acción judicial / Escrito'},{v:'anexo',t:'Anexo'}],
-      INSUMOS:    [{v:'insumo',t:'Insumo técnico'},{v:'anexo',t:'Certificado / Informe'},{v:'auto',t:'Auto'}],
-      RESPUESTAS: [{v:'respuesta',t:'Memorando / Contestación'},{v:'respuesta',t:'Recurso'},{v:'respuesta',t:'Impugnación'},{v:'anexo',t:'Anexo'}],
+      DEMANDA:    [
+        {v:'auto',     t:'Auto admisorio'},
+        {v:'tutela',   t:'Acción judicial / Escrito'},
+        {v:'fallo',    t:'Fallo de primera instancia'},
+        {v:'fallo',    t:'Fallo de segunda instancia'},
+        {v:'anexo',    t:'Anexo'},
+      ],
+      INSUMOS:    [
+        {v:'insumo',   t:'Insumo técnico'},
+        {v:'anexo',    t:'Certificado / Informe'},
+        {v:'auto',     t:'Auto'},
+      ],
+      RESPUESTAS: [
+        {v:'respuesta',t:'Memorando / Contestación'},
+        {v:'respuesta',t:'Recurso'},
+        {v:'respuesta',t:'Impugnación'},
+        {v:'fallo',    t:'Fallo judicial'},
+        {v:'anexo',    t:'Anexo'},
+      ],
     };
     const selTipo = Utils.el('arch-tipo');
     if (selTipo) {

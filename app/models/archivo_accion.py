@@ -32,6 +32,7 @@ class ArchivoAccion(db.Model):
         "tutela":    "Acción judicial / Escrito",
         "insumo":    "Insumo técnico",
         "respuesta": "Respuesta elaborada",
+        "fallo":     "Fallo judicial",
         "anexo":     "Anexo",
     }
 

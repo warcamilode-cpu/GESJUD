@@ -134,12 +134,13 @@ def estadisticas_proceso(proceso_id):
     total = len(acciones)
 
     por_etapa = {}
-    por_semaforo = {"VERDE": 0, "AMARILLO": 0, "ROJO": 0}
+    por_semaforo = {"VERDE": 0, "AZUL": 0, "AMARILLO": 0, "ROJO": 0, "GRIS": 0}
     for a in acciones:
         etapa = a.etapa.value
         por_etapa[etapa] = por_etapa.get(etapa, 0) + 1
         if a.semaforo:
-            por_semaforo[a.semaforo.value] += 1
+            key = a.semaforo.value
+            por_semaforo[key] = por_semaforo.get(key, 0) + 1
 
     return jsonify({
         "proceso_id": proceso_id,

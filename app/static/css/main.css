@@ -304,11 +304,13 @@ body {
   width: 3px; height: 100%;
   background: var(--accent, var(--border));
 }
-.stat-card.verde { --accent: var(--verde); }
-.stat-card.amarillo { --accent: var(--amarillo); }
-.stat-card.rojo { --accent: var(--rojo); }
-.stat-card.gold { --accent: var(--gold); }
-.stat-card.blue { --accent: var(--blue); }
+.stat-card.verde   { --accent: var(--verde); }
+.stat-card.azul    { --accent: #3b82f6; }
+.stat-card.amarillo{ --accent: var(--amarillo); }
+.stat-card.rojo    { --accent: var(--rojo); }
+.stat-card.gris    { --accent: #4e6178; }
+.stat-card.gold    { --accent: var(--gold); }
+.stat-card.blue    { --accent: var(--blue); }
 .stat-num {
   font-size: 32px; font-weight: 600; line-height: 1;
   color: var(--text); margin-bottom: 4px;
@@ -363,6 +365,7 @@ tbody td.bold { color: var(--text); font-weight: 500; }
 .semaforo.AZUL    { background: #0d1e40;             color: #60a5fa; border-color: rgba(59,130,246,.35); }
 .semaforo.AMARILLO{ background: var(--amarillo-bg); color: var(--amarillo-text); }
 .semaforo.ROJO    { background: var(--rojo-bg);     color: var(--rojo-text); }
+.semaforo.GRIS    { background: #1e2530;             color: #8da0b8; border-color: rgba(141,160,184,.25); }
 .semaforo::before { content: '●'; font-size: 8px; }
 
 /* ── ETAPA BADGE ───────────────────────────────────────── */

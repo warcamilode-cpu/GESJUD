@@ -47,6 +47,7 @@ class Semaforo(str, enum.Enum):
     AZUL     = "AZUL"      # 2–5 días hábiles
     AMARILLO = "AMARILLO"  # < 2 días hábiles (pero no vencido)
     ROJO     = "ROJO"      # vencido (≤ 0 días)
+    GRIS     = "GRIS"      # acción CERRADA (términos terminados)
 
 
 # ── Orden del flujo para validaciones ──────────────────
@@ -149,6 +150,10 @@ class AccionJudicial(db.Model):
                                           order_by="ArchivoAccion.created_at", lazy="dynamic")
 
     def actualizar_semaforo(self):
+        # Acción cerrada: semáforo neutro (términos finalizados)
+        if self.etapa == EtapaAccion.CERRADO:
+            self.semaforo = Semaforo.GRIS
+            return
         if self.fecha_vencimiento:
             hoy = date.today()
             self.dias_restantes = _calcular_dias_habiles(hoy, self.fecha_vencimiento)

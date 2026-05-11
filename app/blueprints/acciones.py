@@ -375,7 +375,7 @@ def exportar_acciones():
 
     encabezados = [
         "Código", "Tipo Acción", "Radicado", "Juzgado", "Tema",
-        "Accionante", "Documento Accionante",
+        "Accionante(s)", "Nº Inscripción", "Documento Accionante",
         "Abogado Responsable", "Resp. Equipo Técnico",
         "Fecha Recepción", "Fecha Vencimiento", "Días Restantes",
         "Semáforo", "Etapa", "Proceso",
@@ -389,21 +389,28 @@ def exportar_acciones():
         ws.column_dimensions[c.column_letter].width = max(len(h) + 4, 16)
 
     for row_idx, a in enumerate(acciones, start=2):
+        # Accionantes múltiples
+        accionantes_list = a.accionantes.all()
+        nombres_acc   = " | ".join(p.nombre_completo for p in accionantes_list) if accionantes_list else (a.participante.nombre_completo if a.participante else "")
+        inscripciones = " | ".join(p.numero_inscripcion or "" for p in accionantes_list) if accionantes_list else ""
+        documentos    = " | ".join(f"{p.tipo_documento} {p.numero_documento}" for p in accionantes_list) if accionantes_list else (f"{a.participante.tipo_documento} {a.participante.numero_documento}" if a.participante else "")
+
         ws.cell(row=row_idx, column=1,  value=a.codigo)
         ws.cell(row=row_idx, column=2,  value=a.tipo_accion.value)
         ws.cell(row=row_idx, column=3,  value=a.radicado)
         ws.cell(row=row_idx, column=4,  value=a.juzgado)
         ws.cell(row=row_idx, column=5,  value=a.tema)
-        ws.cell(row=row_idx, column=6,  value=a.participante.nombre_completo if a.participante else "")
-        ws.cell(row=row_idx, column=7,  value=f"{a.participante.tipo_documento} {a.participante.numero_documento}" if a.participante else "")
-        ws.cell(row=row_idx, column=8,  value=a.abogado_responsable.nombre if a.abogado_responsable else "")
-        ws.cell(row=row_idx, column=9,  value=a.resp_equipo_tecnico.nombre if a.resp_equipo_tecnico else "")
-        ws.cell(row=row_idx, column=10, value=str(a.fecha_recepcion) if a.fecha_recepcion else "")
-        ws.cell(row=row_idx, column=11, value=str(a.fecha_vencimiento) if a.fecha_vencimiento else "")
-        ws.cell(row=row_idx, column=12, value=a.dias_restantes)
-        ws.cell(row=row_idx, column=13, value=a.semaforo.value if a.semaforo else "")
-        ws.cell(row=row_idx, column=14, value=a.etapa.value)
-        ws.cell(row=row_idx, column=15, value=a.proceso.codigo if a.proceso else "")
+        ws.cell(row=row_idx, column=6,  value=nombres_acc)
+        ws.cell(row=row_idx, column=7,  value=inscripciones)
+        ws.cell(row=row_idx, column=8,  value=documentos)
+        ws.cell(row=row_idx, column=9,  value=a.abogado_responsable.nombre if a.abogado_responsable else "")
+        ws.cell(row=row_idx, column=10, value=a.resp_equipo_tecnico.nombre if a.resp_equipo_tecnico else "")
+        ws.cell(row=row_idx, column=11, value=str(a.fecha_recepcion) if a.fecha_recepcion else "")
+        ws.cell(row=row_idx, column=12, value=str(a.fecha_vencimiento) if a.fecha_vencimiento else "")
+        ws.cell(row=row_idx, column=13, value=a.dias_restantes)
+        ws.cell(row=row_idx, column=14, value=a.semaforo.value if a.semaforo else "")
+        ws.cell(row=row_idx, column=15, value=a.etapa.value)
+        ws.cell(row=row_idx, column=16, value=a.proceso.codigo if a.proceso else "")
 
     ws.freeze_panes = "A2"
     buf = _io.BytesIO()
@@ -457,7 +464,7 @@ def quitar_accionante(accion_id, participante_id):
 # ════════════════════════════════════════════════════════════
 #  ARCHIVOS ADJUNTOS
 # ════════════════════════════════════════════════════════════
-_TIPOS_ARCHIVO   = {"auto", "tutela", "insumo", "respuesta", "anexo"}
+_TIPOS_ARCHIVO   = {"auto", "tutela", "insumo", "respuesta", "anexo", "fallo"}
 _EXTENSIONES_OK  = {".pdf", ".doc", ".docx", ".jpg", ".jpeg", ".png"}
 _TIPO_CARPETA    = {
     "auto":      "Auto_Admisorio",
@@ -465,6 +472,7 @@ _TIPO_CARPETA    = {
     "insumo":    "Insumo_Tecnico",
     "respuesta": "Respuesta",
     "anexo":     "Anexos",
+    "fallo":     "Fallo",
 }
 
 
